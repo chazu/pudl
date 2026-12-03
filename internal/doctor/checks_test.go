@@ -163,6 +163,8 @@ func TestCheckPudlNamespaceSchemas(t *testing.T) {
 		schema := filepath.Join(home, ".pudl", "schema")
 		// pudl/core is a built-in bootstrap package.
 		writeCUE(t, filepath.Join(schema, "pudl", "core", "core.cue"))
+		// pudl/exports holds export declarations, not schemas.
+		writeCUE(t, filepath.Join(schema, "pudl", "exports", "mine.cue"))
 
 		res := CheckPudlNamespaceSchemas()
 		if res.Status != "ok" {

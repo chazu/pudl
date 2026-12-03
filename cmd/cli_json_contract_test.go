@@ -130,6 +130,9 @@ func TestJSONOutputContract(t *testing.T) {
 	run("policy", "show", "pudl/aws.#BucketBestPractice")
 	run("query", "host")
 	run("query", "nothing-here")
+	writeFile(t, filepath.Join(pudlDir, "schema", "pudl", "exports", "hosts.cue"),
+		`exports: hosts: {query: "host", shape: {in: _, out: {names: [for r in in {r.name}]}}, format: "json"}`)
+	run("export", "rows", "hosts", "--out", filepath.Join(t.TempDir(), "hosts.json"))
 	run("facts", "invalidate", factID)
 	otherID := field(run("facts", "add", "--relation", "host", "--args", `{"name":"h2"}`), "id")
 	run("facts", "retract", otherID)

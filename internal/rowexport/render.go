@@ -1,0 +1,89 @@
+package rowexport
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"sort"
+
+	"cuelang.org/go/cue"
+
+	"github.com/chazu/pudl/internal/secrets"
+)
+
+// Document is a rendered export: the bytes to write and the lines to print.
+type Document struct {
+	Bytes   []byte
+	Summary []string
+}
+
+var (
+	outPath     = cue.ParsePath("out")
+	summaryPath = cue.ParsePath("summary")
+)
+
+// Render passes every row to the shape as one `in` list and returns the
+// document that `out` gives. The rows are sorted first, so the same rows give
+// the same document. out must be a concrete object or list.
+func (e Export) Render(rows []map[string]any) (*Document, error) {
+	sorted, err := sortRows(rows)
+	if err != nil {
+		return nil, err
+	}
+	filled, err := e.shape.Fill(sorted)
+	if err != nil {
+		return nil, fmt.Errorf("shape: rows: %w", err)
+	}
+	out := filled.LookupPath(outPath)
+	if err := out.Validate(cue.Concrete(true)); err != nil {
+		return nil, fmt.Errorf("shape: out: %w", err)
+	}
+	if k := out.Kind(); k != cue.StructKind && k != cue.ListKind {
+		return nil, fmt.Errorf("shape: out is %v, not an object or a list", k)
+	}
+	raw, err := out.MarshalJSON()
+	if err != nil {
+		return nil, fmt.Errorf("shape: out: %w", err)
+	}
+	var doc bytes.Buffer
+	if err := json.Indent(&doc, raw, "", "  "); err != nil {
+		return nil, fmt.Errorf("shape: out: %w", err)
+	}
+	doc.WriteByte('\n')
+
+	result := &Document{Bytes: doc.Bytes()}
+	if summary := filled.LookupPath(summaryPath); summary.Exists() {
+		if err := summary.Decode(&result.Summary); err != nil {
+			return nil, fmt.Errorf("shape: summary must be a list of strings: %w", err)
+		}
+	}
+	return result, nil
+}
+
+// Secrets returns the likely secrets in the document. A finding names a path
+// and a kind, never a value.
+func (d *Document) Secrets() ([]secrets.Finding, error) {
+	return secrets.ScanJSON(d.Bytes, secrets.Options{})
+}
+
+// sortRows orders rows by their JSON encoding, which has sorted keys.
+func sortRows(rows []map[string]any) ([]map[string]any, error) {
+	type keyed struct {
+		key string
+		row map[string]any
+	}
+	all := make([]keyed, len(rows))
+	for i, row := range rows {
+		b, err := json.Marshal(row)
+		if err != nil {
+			return nil, fmt.Errorf("row %d: %w", i, err)
+		}
+		all[i] = keyed{string(b), row}
+	}
+	sort.SliceStable(all, func(i, j int) bool { return all[i].key < all[j].key })
+	out := make([]map[string]any, len(all))
+	for i, k := range all {
+		out[i] = k.row
+	}
+	return out, nil
+}

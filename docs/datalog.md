@@ -411,6 +411,40 @@ pudl query RELATION [field=value ...]
 `pudl query` writes nothing. It warns when projected facts are out of date;
 `pudl doctor --fix --only projections` syncs them.
 
+### Export rows as one document
+
+A named export writes the rows of a relation as one file. A pack or the
+workspace declares it in a CUE file under `schema/pudl/exports/`, beside
+`schema/pudl/rules/`. A workspace export shadows a pack export of the same
+name.
+
+```cue
+exports: "addresses": {
+	query: "host_address"
+	shape: {
+		in: _ // every row, as one list
+		out: {hosts: [for r in in {name: r.host, ip: r.ip}]}
+		summary: ["\(len(in)) host(s)"] // optional lines to print
+	}
+	format: "json"
+}
+```
+
+```bash
+pudl export rows addresses zone=internal --out ~/exports/addresses.json
+```
+
+- `query`, `shape` and `format` are required. `format` is `"json"`.
+- `shape` is an `{in, out}` shape, as a run's `transform` is. `in` is the
+  list of all rows, sorted. `out` is the whole document: a concrete object
+  or list. Name each field you want in `out`, so the shape is an allow list.
+- Constraints filter the rows, with the same syntax as `pudl query`.
+- `--out` is required. The command refuses a path inside the workspace or
+  inside any git work tree, because the file names live resources.
+- The command scans the document for likely secrets before the write. If it
+  finds one, it prints the path and the kind, and writes nothing.
+- The file is created with mode `0600`. The command runs no other command.
+
 ### Numbers
 
 Queries keep signed 64-bit integers exact, including values above 2^53.

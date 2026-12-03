@@ -540,6 +540,35 @@
           "usage": "Export entries matching schema",
           "type": "string"
         }
+      ],
+      "subcommands": [
+        {
+          "use": "rows \u003cexport\u003e [field=value ...]",
+          "short": "Write query rows as one document through a declared export",
+          "long": "Run a declared export: query a relation, pass every row to the export's\nCUE shape, and write the document that the shape returns.\n\nA pack or the workspace declares exports in CUE files under\nschema/pudl/exports/. A workspace export shadows a pack export of the same\nname:\n\n    exports: \"addresses\": {\n        query:  \"host_address\"\n        shape:  {in: _, out: {hosts: [for r in in {name: r.host, ip: r.ip}]}}\n        format: \"json\"\n    }\n\nThe shape gets all rows in one 'in' list and 'out' is the whole document. An\noptional shape.summary (a list of strings) gives lines to print after the\nwrite. Positional constraints filter the query, as in 'pudl query'.\n\n--out is required. The command refuses a path inside the workspace or inside\nany git work tree, because the file names live resources. It scans the\ndocument for likely secrets and writes nothing when it finds one. It runs no\nother command.\n\nExamples:\n    pudl export rows addresses --out ~/exports/addresses.json\n    pudl export rows addresses zone=internal --out /tmp/addresses.json",
+          "args": "custom",
+          "flags": [
+            {
+              "name": "global",
+              "usage": "Use the personal ~/.pudl workspace explicitly",
+              "type": "bool",
+              "default": "false",
+              "persistent": true
+            },
+            {
+              "name": "json",
+              "usage": "Output results as JSON for scripting",
+              "type": "bool",
+              "default": "false",
+              "persistent": true
+            },
+            {
+              "name": "out",
+              "usage": "Output file (required; outside the workspace and outside any git work tree)",
+              "type": "string"
+            }
+          ]
+        }
       ]
     },
     {
