@@ -42,6 +42,7 @@ These flags apply to every command.
 - [pudl example](#pudl-example) — Install bundled tutorials into this workspace
   - [pudl example install](#pudl-example-install) — Install a runnable tutorial and its fixture data
 - [pudl export](#pudl-export) — Export data lake entries to various formats
+  - [pudl export rows](#pudl-export-rows) — Write query rows as one document through a declared export
 - [pudl facts](#pudl-facts) — Query the bitemporal fact store
   - [pudl facts list](#pudl-facts-list) — List facts from the bitemporal store
   - [pudl facts search](#pudl-facts-search) — Full-text search over currently-valid facts
@@ -682,6 +683,10 @@ Flags:
 | `--pretty` | bool | `true` | Pretty-print output |
 | `--schema` | string |  | Export entries matching schema |
 
+Subcommands:
+
+- [pudl export rows](#pudl-export-rows) — Write query rows as one document through a declared export
+
 Exports honor source formats and collection membership. Read/serialization failures
 fail by default; `--allow-partial` publishes readable entries with a nonzero exit
 and explicit diagnostics. File destinations are replaced atomically after success.
@@ -693,6 +698,48 @@ See [evidence and recovery](evidence.md) for portable bundles, limits, and resto
 To print one entry's payload exactly as stored — no header, numbers intact —
 for piping into other tools, export it: `pudl export --id <proquint> --format json`.
 For a collection this yields its items' records.
+
+## pudl export rows
+
+Write query rows as one document through a declared export
+
+```text
+pudl export rows <export> [field=value ...] [flags]
+```
+
+```text
+Run a declared export: query a relation, pass every row to the export's
+CUE shape, and write the document that the shape returns.
+
+A pack or the workspace declares exports in CUE files under
+schema/pudl/exports/. A workspace export shadows a pack export of the same
+name:
+
+    exports: "addresses": {
+        query:  "host_address"
+        shape:  {in: _, out: {hosts: [for r in in {name: r.host, ip: r.ip}]}}
+        format: "json"
+    }
+
+The shape gets all rows in one 'in' list and 'out' is the whole document. An
+optional shape.summary (a list of strings) gives lines to print after the
+write. Positional constraints filter the query, as in 'pudl query'.
+
+--out is required. The command refuses a path inside the workspace or inside
+any git work tree, because the file names live resources. It scans the
+document for likely secrets and writes nothing when it finds one. It runs no
+other command.
+
+Examples:
+    pudl export rows addresses --out ~/exports/addresses.json
+    pudl export rows addresses zone=internal --out /tmp/addresses.json
+```
+
+Flags:
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--out` | string |  | Output file (required; outside the workspace and outside any git work tree) |
 
 ## pudl facts
 

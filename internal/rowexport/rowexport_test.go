@@ -1,0 +1,130 @@
+package rowexport
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func writeDecl(t *testing.T, dir, name, source string) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(source), 0o644))
+}
+
+func TestLoadShadowsByNameAndSkipsMissingDirs(t *testing.T) {
+	pack, workspace := t.TempDir(), t.TempDir()
+	writeDecl(t, pack, "a.cue", `exports: {
+	one: {query: "r1", shape: {in: _, out: {from: "pack"}}, format: "json"}
+	two: {query: "r2", shape: {in: _, out: [for r in in {r.id}]}, format: "json"}
+}`)
+	writeDecl(t, workspace, "b.cue", `exports: one: {query: "r1", shape: {in: _, out: {from: "workspace"}}, format: "json"}`)
+
+	exports, err := Load(filepath.Join(pack, "missing"), pack, workspace)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"one", "two"}, Names(exports))
+
+	doc, err := exports["one"].Render(nil)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"from":"workspace"}`, string(doc.Bytes))
+	assert.Empty(t, doc.Summary)
+
+	// Rows reach the shape sorted, whatever order the query gave them.
+	doc, err = exports["two"].Render([]map[string]any{{"id": "b"}, {"id": "a"}})
+	require.NoError(t, err)
+	assert.JSONEq(t, `["a","b"]`, string(doc.Bytes))
+}
+
+func TestLoadRejectsBadDeclarations(t *testing.T) {
+	cases := map[string]struct{ source, want string }{
+		"no query":      {`exports: x: {shape: {in: _, out: {}}, format: "json"}`, "query is required"},
+		"no shape":      {`exports: x: {query: "r", format: "json"}`, "shape is required"},
+		"no out":        {`exports: x: {query: "r", shape: {in: _}, format: "json"}`, "out is required"},
+		"no format":     {`exports: x: {query: "r", shape: {in: _, out: {}}}`, "format is required"},
+		"bad format":    {`exports: x: {query: "r", shape: {in: _, out: {}}, format: "xml"}`, `format "xml" is not supported`},
+		"unknown field": {`exports: x: {query: "r", shape: {in: _, out: {}}, format: "json", run: "x"}`, `unknown field "run"`},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeDecl(t, dir, "x.cue", c.source)
+			_, err := Load(dir)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), c.want)
+		})
+	}
+
+	dir := t.TempDir()
+	decl := `exports: x: {query: "r", shape: {in: _, out: {}}, format: "json"}`
+	writeDecl(t, dir, "a.cue", decl)
+	writeDecl(t, dir, "b.cue", decl)
+	_, err := Load(dir)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `export "x" is declared in`)
+}
+
+func TestRenderRejectsAnOutThatIsNotADocument(t *testing.T) {
+	dir := t.TempDir()
+	writeDecl(t, dir, "x.cue", `exports: {
+	scalar:     {query: "r", shape: {in: _, out: len(in)}, format: "json"}
+	incomplete: {query: "r", shape: {in: _, out: {name: string}}, format: "json"}
+	summary:    {query: "r", shape: {in: _, out: {}, summary: [1]}, format: "json"}
+}`)
+	exports, err := Load(dir)
+	require.NoError(t, err)
+	for name, want := range map[string]string{
+		"scalar": "not an object or a list", "incomplete": "shape: out", "summary": "list of strings",
+	} {
+		_, err := exports[name].Render(nil)
+		require.Error(t, err, name)
+		assert.Contains(t, err.Error(), want)
+	}
+}
+
+func TestDocumentSecrets(t *testing.T) {
+	// A well-known documentation key ID, not a credential.
+	doc := &Document{Bytes: []byte(`{"items":[{"key":"AKIAIOSFODNN7EXAMPLE"}]}`)}
+	found, err := doc.Secrets()
+	require.NoError(t, err)
+	require.Len(t, found, 1)
+	assert.Equal(t, "items[*].key", found[0].Path)
+
+	found, err = (&Document{Bytes: []byte(`{"items":[{"name":"web"}]}`)}).Secrets()
+	require.NoError(t, err)
+	assert.Empty(t, found)
+}
+
+func TestCheckOutPath(t *testing.T) {
+	outside := t.TempDir()
+	got, err := CheckOutPath(filepath.Join(outside, "doc.json"))
+	require.NoError(t, err)
+	resolved, err := filepath.EvalSymlinks(outside)
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(resolved, "doc.json"), got)
+
+	root := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "sub"), 0o755))
+	_, err = CheckOutPath(filepath.Join(root, "sub", "doc.json"), "", root)
+	require.ErrorContains(t, err, "inside the workspace")
+
+	// A link out of a clean directory does not hide the workspace.
+	link := filepath.Join(outside, "link")
+	require.NoError(t, os.Symlink(filepath.Join(root, "sub"), link))
+	_, err = CheckOutPath(filepath.Join(link, "doc.json"), root)
+	require.ErrorContains(t, err, "inside the workspace")
+
+	// A linked work tree has a .git file, not a directory.
+	tree := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(tree, "a", "b"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(tree, ".git"), []byte("gitdir: elsewhere\n"), 0o644))
+	_, err = CheckOutPath(filepath.Join(tree, "a", "b", "doc.json"))
+	require.ErrorContains(t, err, "inside a git work tree")
+
+	_, err = CheckOutPath(filepath.Join(outside, "no-such-dir", "doc.json"))
+	require.ErrorContains(t, err, "not usable")
+	_, err = CheckOutPath(outside)
+	require.ErrorContains(t, err, "is a directory")
+}

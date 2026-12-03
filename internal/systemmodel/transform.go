@@ -247,6 +247,13 @@ func fillIn(v cue.Value, record any) (cue.Value, error) {
 	return v.FillPath(transformIn, in), nil
 }
 
+// Fill binds in to a JSON value of any shape and returns the whole filled
+// `{in, out}` value. It serves a caller that reads more than out: a named
+// export also reads a summary.
+func (t *Transform) Fill(in any) (cue.Value, error) {
+	return fillIn(t.value, in)
+}
+
 // String evaluates the transform for one value whose out must be a string,
 // as an enumeration's item mapping is.
 func (t *Transform) String(record any) (string, error) {

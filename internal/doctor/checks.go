@@ -471,7 +471,9 @@ func CheckPudlNamespaceSchemasAt(schemaPath string) *CheckResult {
 			return nil
 		}
 		pkg := filepath.ToSlash(rel)
-		if !builtin[pkg] {
+		// pudl/exports holds named export declarations (pudl export rows),
+		// not schemas. Packs and workspaces write there.
+		if !builtin[pkg] && pkg != "pudl/exports" {
 			unexpected[pkg] = true
 		}
 		return nil

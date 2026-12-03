@@ -46,7 +46,7 @@ the ID format that the provider's import accepts.
 | `same_resource` kind `k8s.object` | Built: key is the object UID. |
 | Link keys for Cloudflare types | Not built. |
 | Negation in rules | Not built. The engine orders relations in strata for aggregates (`internal/datalog/strata.go`), but a body atom cannot be negated. |
-| Output of query rows through a CUE shape | Not built. `pudl export` writes catalog entries only. |
+| Output of query rows through a CUE shape | Built: `pudl export rows` (section 5). |
 
 ## Design
 
@@ -292,7 +292,7 @@ for GCP. No guess goes into the table.
 |---|---|---|
 | 1 | Stratified negation: schema, rule check, strata, SQL compiler, docs, tests (built 2026-12-02, `pudl-19oc.1`) | about 2 days |
 | 2 | `iac_*` relations, exemption rules for GCP defaults, the check, UI coverage counts (`pudl-7g8j.7`) | about 1 day |
-| 3 | Named exports over query rows: schema, command, `--out` rules, tests | about 1 day |
+| 3 | Named exports over query rows: schema, command, `--out` rules, tests (built 2026-12-02, `pudl-19oc.3`) | about 1 day |
 | 4 | Import map for the ten linked GCP types, the `pulumi-import` export, stack hints, scratch-stack run | about 1 day |
 | 5 | Cloudflare link kind, state `id` formats, import map entries | about 1 day |
 | 6 | Component hints (`parent`, `nameTable`) | about 1 day, after first use shows the need |
