@@ -65,9 +65,16 @@ func Val(v interface{}) Term {
 }
 
 // Atom is a relation pattern with named arguments.
+//
+// A body atom with Negated set holds when no row of Rel matches Args: the
+// rule's `{not: {rel, args}}`. Negation is stratified: a relation may not
+// depend on its own negation (see planQuery), and every variable of a
+// negated atom must be bound by a positive atom of the same body (see
+// checkRule). A head atom is never negated.
 type Atom struct {
-	Rel  string
-	Args map[string]Term
+	Rel     string
+	Args    map[string]Term
+	Negated bool
 }
 
 // Rule defines a Datalog inference rule: head :- body.

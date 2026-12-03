@@ -36,7 +36,8 @@ open_ssh: {
 ```
 
 - **Variables** that appear in several body atoms must bind to the same
-  value; that is the join. Every head variable must appear in the body.
+  value; that is the join. Every head variable must appear in a positive
+  body atom.
 - **Ground values** (`"INGRESS"`, `false`, `22`) match exactly.
 - **Comparisons** in a body argument filter instead of matching exactly:
   `">0.25"`, `"<=10"`, `"!=80"` compare a number; `"<now-90d"`,
@@ -65,10 +66,57 @@ open_ssh: {
   and not in a rule that is part of a cycle.
 - **Argument keys** may be quoted CUE labels (`"app.kubernetes.io/name"`). A key
   is one top-level argument, never a nested path.
-- **No negation.** To express "has no X", project `{exists: "X"}` or a
-  `default`, then match the value (see [projection](projection.md)).
+- **Negation** is a wrapper around a body atom: `{not: {rel, args}}` holds
+  when no row of the relation matches. See [Negation](#negation).
 
 The rule's name is its field name, or its optional `name` field.
+
+### Negation
+
+A body element `{not: {rel: "...", args: {...}}}` holds when no row of the
+relation matches the arguments. The wrapper holds one atom and nothing else.
+
+```cue
+// Resources that no stack manages.
+unmanaged: {
+	head: {rel: "unmanaged", args: {id: "$R"}}
+	body: [
+		{rel: "resource", args: {id: "$R"}},
+		{not: {rel: "managed", args: {id: "$R"}}},
+	]
+}
+```
+
+- **A negated atom only tests.** Each of its variables must also be in a
+  positive atom of the same body, in any position. A variable that only the
+  negated atom names is a load error, and so is a head variable that only a
+  negated atom names.
+- **Constants and comparisons narrow what must be absent.**
+  `{not: {rel: "patch", args: {id: "$H", level: ">=3"}}}` holds for a host
+  with no patch row at level 3 or above; a row at level 1 does not stop it.
+- **`not` is not `"!="`.** A comparison such as `port: "!=80"` filters a
+  value in a row that matched: there must be a row, and its port is not 80.
+  `not` asks that no row matches at all.
+- **A missing argument does not match.** A negated atom joins exactly as a
+  positive one does, so a row without the argument, or with `null`, never
+  equals the variable. `not` then holds.
+- **Negation is stratified.** A relation must not depend on its own
+  negation, directly or through other relations: `win :- node, not win` has
+  no meaning and the query fails with "depends on its own negation". A
+  recursive relation may negate a relation outside its cycle, and any rule
+  may negate a recursive relation from outside. The negated relation is
+  always complete before the rule that negates it runs.
+- **Time travel** applies to a negated atom as to a positive one: under
+  `--as-of-valid` or `--as-of-tx` it tests the rows of that point in time.
+- **A relation with no rows** makes `not` hold for every binding. A query
+  or check that reads the rule warns when the negated relation has no
+  facts, no rule and no schema facts block, because that is most often a
+  wrong name.
+- `not` is body-only and cannot be nested.
+
+A projected `{exists: "X"}` or `default` (see [projection](projection.md))
+is still the simpler tool for "this record has no X": it needs no second
+relation. Use `not` when the absence is across records or relations.
 
 ### Facts
 

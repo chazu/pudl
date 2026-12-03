@@ -10,7 +10,8 @@ import (
 )
 
 // checkRule validates a single rule that was read successfully: its shape and
-// range restriction (every head variable must be bound by a body atom). It is
+// range restriction (every head variable, and every variable of a negated
+// atom, must be bound by a positive body atom). It is
 // applied at load time so a broken rule is reported where it is written, not
 // when a query first happens to reach it.
 func checkRule(r Rule) error {
@@ -37,8 +38,20 @@ func checkRule(r Rule) error {
 			if term.IsAggregate() {
 				return fmt.Errorf("body atom %d (%s): aggregate %s() is only allowed in a rule head", i, atom.Rel, term.Agg)
 			}
-			if term.IsVariable() {
+			if term.IsVariable() && !atom.Negated {
 				bound[term.Variable] = true
+			}
+		}
+	}
+	// A negated atom only tests: a variable that no positive atom binds would
+	// range over every value there is, which no query can list.
+	for i, atom := range r.Body {
+		if !atom.Negated {
+			continue
+		}
+		for _, key := range sortedArgKeys(atom.Args) {
+			if term := atom.Args[key]; term.IsVariable() && !bound[term.Variable] {
+				return fmt.Errorf("body atom %d (not %s): variable %s is not bound by a positive body atom", i, atom.Rel, term.Variable)
 			}
 		}
 	}
@@ -49,7 +62,7 @@ func checkRule(r Rule) error {
 			return fmt.Errorf("head argument %s: comparison %s is only allowed in a rule body", key, term.Cmp)
 		}
 		if term.IsVariable() && !bound[term.Variable] {
-			return fmt.Errorf("head argument %s: variable %s is not bound in the body", key, term.Variable)
+			return fmt.Errorf("head argument %s: variable %s is not bound by a positive body atom", key, term.Variable)
 		}
 	}
 	return nil

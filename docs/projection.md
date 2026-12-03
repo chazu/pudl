@@ -175,9 +175,10 @@ selected snapshots (see [observation](observation-scope.md#select-evidence)).
 ### Writing rules over projected facts
 
 Join a resource's relations on `entry_id`; [Datalog](datalog.md#write-a-rule)
-has a rule over the firewall relations above. Datalog has no negation: to
-express "has no X", project `{exists: "X"}` or give a `default`, then match
-on that value.
+has a rule over the firewall relations above. To express "this record has
+no X", project `{exists: "X"}` or give a `default`, then match on that
+value. For an absence across records or relations, use
+[negation](datalog.md#negation).
 
 ## Resource ownership
 
