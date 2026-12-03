@@ -15,6 +15,7 @@ package pulumi
 		// No node of its own: a state resource draws only as a
 		// representation of the live resource it links to (below).
 		graph: member_only: true
+		graph: display: {code: "PUL", label: "Pulumi resource", class: "logical"}
 		// The real resource this state resource stands for: a Kubernetes
 		// object by its UID, or a GCP resource by its relative name
 		// (live.name, built from id for the types the collector knows).

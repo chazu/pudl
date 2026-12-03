@@ -27,3 +27,26 @@ func TestPulumiPackRulesPassDoctorWithOtherPacks(t *testing.T) {
 	require.NotNil(t, rules, r.Stdout)
 	require.Equal(t, "ok", rules.Status, "%s\n%s", rules.Message, rules.Details)
 }
+
+// Stack and state-resource records draw no node of their own, but their
+// types still have display info: with both in the catalog, `pudl doctor`
+// reports no graph vocabulary problem.
+func TestPulumiPackTypesHaveDisplayInfo(t *testing.T) {
+	cliWorkspace(t)
+	r := runCLI(t, "pack", "install", "pulumi")
+	require.NoError(t, r.Err, r.Stdout+r.Stderr)
+	r = runCLI(t, "check", "pulumi-fixture-stacks", "pulumi-fixture-resources", "--json")
+	require.NoError(t, r.Err, r.Stdout+r.Stderr)
+
+	r = runCLI(t, "doctor", "--json")
+	var report doctorReport
+	require.NoError(t, json.Unmarshal([]byte(r.Stdout), &report), r.Stdout+r.Stderr)
+	var vocabulary *healthDiagnostic
+	for i, h := range report.Health {
+		if h.Name == "Graph Vocabulary" {
+			vocabulary = &report.Health[i]
+		}
+	}
+	require.NotNil(t, vocabulary, r.Stdout)
+	require.Equal(t, "ok", vocabulary.Status, "%s\n%s", vocabulary.Message, vocabulary.Details)
+}

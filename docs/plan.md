@@ -4,6 +4,12 @@ Living document tracking what is built and what comes next.
 
 ## What's Built
 
+### Pulumi pack: display info for both types (2026-12-02)
+
+`pulumi.#Stack` and `pulumi.#Resource` declare `graph: display`, so
+`pudl doctor` no longer reports them as types without display info. See
+`implog/2026_12_02_pulumi_display_info.md`.
+
 ### Cloudflare pack; paged #HTTPObserve runs (2026-12-02)
 
 `pudl pack install cloudflare`: accounts, zones, DNS records, zone
