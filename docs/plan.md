@@ -4,6 +4,21 @@ Living document tracking what is built and what comes next.
 
 ## What's Built
 
+### Pulumi pack: import map and the `pulumi-import` export (2026-12-02)
+
+`pudl export rows pulumi-import [stack=<name>] --out FILE` writes a
+Pulumi bulk import file for the resources that no stack manages. The
+import map `_pulumiImport` gives the Pulumi type, import ID and name for
+eight GCP schemas. A schema with no entry is listed under "No import
+mapping". Entries are flat: no parent, no provider, never a version.
+`iac_stack_hint(resource_id, stack, via)` proposes the stack that manages
+the resource's network or subnet, through `iac_container` in the GCP
+pack. An export declaration takes `freshness: {schemas, max_lag}`, and
+the command refuses stale data unless `--allow-stale` is set. Not done:
+a live run of `pulumi import --file` on a file from this export. See
+`implog/2026_12_02_pulumi_import_export.md`. Step 4 of the import plan
+design (`pudl-19oc.4`).
+
 ### Spike: components in a Pulumi bulk import file (2026-12-02)
 
 A scratch-stack run confirmed that `pulumi import --file` accepts a child
