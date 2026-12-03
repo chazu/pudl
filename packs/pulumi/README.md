@@ -28,6 +28,7 @@ Installed files, under `.pudl/`:
 | `schema/pudl/exports/pulumi_import_new_components.cue` | The `pulumi-import-new-components` export: entries under new component instances |
 | `schema/pudl/exports/pulumi_import_match.cue` | `_pulumiComponentMatch`: fits unmanaged resources to component shapes |
 | `schema/pudl/exports/pulumi_import_map.cue` | `_pulumiImport`, the import map |
+| `schema/pudl/exports/pulumi_import_map_cloudflare.cue` | The Cloudflare entries of the import map |
 | `schema/pudl/exports/pulumi_import_rows.cue` | `_pulumiImportRows`: the entries and summary lines that the exports share |
 | `populators/pulumi/*.json` | Fixtures: guard responses, a stack list in two pages, update histories, states |
 
@@ -172,6 +173,26 @@ repositories (`projects/P/locations/L/repositories/R`), DNS zones
 (`projects/P/managedZones/Z`) and record sets
 (`projects/P/managedZones/Z/rrsets/NAME/TYPE`).
 
+- Kind `cloudflare.resource`, key `live.cloudflare.id`: the resource's own
+  ID. The Cloudflare pack's schemas for zones, DNS records, rulesets,
+  tunnels and Access applications declare the same key from their `id`.
+
+`live.cloudflare.id` is the state resource's `id` as is, for these types
+of provider version 6 (`_pulumiCloudflareIDTypes`):
+
+| Pulumi type | Cloudflare pack schema |
+| --- | --- |
+| `cloudflare:index/zone:Zone` | `cloudflare.#Zone` |
+| `cloudflare:index/dnsRecord:DnsRecord` | `cloudflare.#DNSRecord` |
+| `cloudflare:index/ruleset:Ruleset` | `cloudflare.#Ruleset` |
+| `cloudflare:index/zeroTrustTunnelCloudflared:ZeroTrustTunnelCloudflared` | `cloudflare.#Tunnel` |
+| `cloudflare:index/zeroTrustAccessApplication:ZeroTrustAccessApplication` | `cloudflare.#AccessApp` |
+
+Any other `cloudflare:*` type gets no key and no link. The `id` of each
+type in the table was read from the state of a real import into a scratch
+stack (2026-12-03). The types of provider version 5 have other names and
+are not listed.
+
 ### In pudl ui
 
 `pulumi.#Resource` and `pulumi.#Stack` set `_pudl.graph.member_only`, so
@@ -215,16 +236,17 @@ Each live record is in one of three states:
 | unmanaged | Its kind can link, and no managed resource is in its group |
 | unknown | Its kind cannot link yet. pudl makes no claim, and the record is in none of the relations below |
 
-"Can link" is decided by the `same_resource` kind. Only `gcp.resource` is
-listed, so the ten Pulumi types in the table above and their GCP pack
-schemas can be managed or unmanaged. Every other record is unknown,
-Kubernetes objects included. `cmd/pulumi_pack_iac_links_test.go` holds the
-two lists equal: a GCP schema must not declare the key before
-`_pulumiGCPName` has its Pulumi type.
+"Can link" is decided by the `same_resource` kind. `gcp.resource` and
+`cloudflare.resource` are listed, so the Pulumi types in the two tables
+above and their live schemas can be managed or unmanaged. Every other
+record is unknown, Kubernetes objects included.
+`cmd/pulumi_pack_iac_links_test.go` and `cmd/pulumi_pack_cloudflare_test.go`
+hold the lists of each kind equal: a live schema must not declare the key
+before the pack derives it for the schema's Pulumi type.
 
 | Relation | Arguments |
 | --- | --- |
-| `iac_link_kind` (fact) | `kind`, `tool`: `gcp.resource`, `pulumi` |
+| `iac_link_kind` (facts) | `kind`, `tool`: `gcp.resource` and `cloudflare.resource`, each with `pulumi` |
 | `iac_linkable` (rule) | `resource_id`, `schema`, `kind`, `key`: a record with a key of a listed kind, state resources included |
 | `iac_managed` (rule) | `resource_id`, `tool`, `stack`, `urn`: a live record and the `pulumi_managed` resource with the same key |
 | `iac_read_by` (rule) | `resource_id`, `tool`, `stack`, `urn`: a live record and a state resource with `external: true` that has the same key |
@@ -331,8 +353,46 @@ dash. A schema with no entry can link but cannot be imported: the summary
 lists its rows under "No import mapping", and they are not in the file.
 `cmd/pulumi_pack_import_test.go` holds the map equal to the link table, and
 checks a rendered file against the documented `pulumi import --file`
-format. The import IDs follow the provider's documented formats. No run
-against a real stack has checked them yet.
+format. The GCP import IDs follow the provider's documented formats. No
+run against a real stack has checked them yet.
+
+The key of a Cloudflare resource holds only its own ID, and most import
+IDs start with the ID of the zone or the account. A live pack gives that
+ID, and a readable name, in `iac_import_detail(resource_id, parent, name,
+qualifier)`. Every export reads the relation.
+
+| Schema | Pulumi type | Import ID | Name |
+| --- | --- | --- | --- |
+| `cloudflare.#Zone` | `cloudflare:index/zone:Zone` | `<zone>` | The zone name |
+| `cloudflare.#DNSRecord` | `cloudflare:index/dnsRecord:DnsRecord` | `<zone>/<record>` | The record name and type: `www-example-com-a` |
+| `cloudflare.#Ruleset` | `cloudflare:index/ruleset:Ruleset` | `zones/<zone>/<ruleset>` | The zone name and the phase |
+| `cloudflare.#Tunnel` | `cloudflare:index/zeroTrustTunnelCloudflared:ZeroTrustTunnelCloudflared` | `<account>/<tunnel>` | The tunnel name |
+| `cloudflare.#AccessApp` | `cloudflare:index/zeroTrustAccessApplication:ZeroTrustAccessApplication` | `accounts/<account>/<application>` | The application name |
+
+A real `pulumi import` accepted each type and each import ID format in
+this table (2026-12-03, provider 6.24.0). A `*` in a record name becomes
+`wildcard`. An entry that needs its detail row and has none is listed
+under "No import detail" and is not in the file. Use `kind=cloudflare.resource`
+or `schema=cloudflare.#DNSRecord` to select Cloudflare rows.
+
+What the same run showed about a Cloudflare import:
+
+- Import with a read-only API token. `pulumi preview` sends a dry-run
+  write request for a ruleset, and a read-only token makes the API refuse
+  it.
+- `pulumi import` writes program code only with `--out`. A resource that
+  is in the state and not in the program shows as a delete in the next
+  preview. Set `protect` on each import.
+- The generated code of an Access application sets `selfHostedDomains`
+  and `destinations`, and the provider accepts only one. Remove one by
+  hand.
+- The generated code of a ruleset drops each `false` value, such as
+  `enabled: false` on a category override. Add the value by hand from the
+  state.
+- After those two edits the preview shows an update for the resource,
+  because the inputs that the import recorded differ from the valid
+  program. Read the diff: it must hold only the edit. A DNS record, a
+  zone and a tunnel showed no change.
 
 ### Stack hints and the summary
 

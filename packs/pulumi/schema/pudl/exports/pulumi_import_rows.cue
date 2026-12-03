@@ -10,15 +10,20 @@ import (
 // pulumi-import export shares: the file entries, and the summary lines.
 //
 //	rows      the rows of pulumi_import_row
+//	details   the rows of iac_import_detail: the parent ID and a readable
+//	          name for a resource whose key holds only its own ID
 //	entries   one {type, id, name, base, resource_id} per mapped resource.
 //	          name is unique in the file. base is the name before a number
 //	          was added
 //	unmapped  the resources whose schema has no _pulumiImport entry
+//	detailless  the resources whose entry needs a detail row that is absent
 //	nameOf    resource_id to name
 //	sameName  base name to the resource_ids that share it
 //	lines     summary lines, in groups
 _pulumiImportRows: {
 	rows: _
+	details: [...]
+	let detailOf = {for d in details {(d.resource_id): d}}
 
 	// One resource per resource_id. A resource is in one row for each
 	// stack hint and each stack that reads it.
@@ -28,12 +33,27 @@ _pulumiImportRows: {
 		kind:        r.kind
 		key:         r.key
 		name: [if (json.Unmarshal(r.key).name & string) != _|_ {json.Unmarshal(r.key).name}, ""][0]
+		id: [if (json.Unmarshal(r.key).id & string) != _|_ {json.Unmarshal(r.key).id}, ""][0]
+		// "" with no detail row.
+		parent: [if detailOf[r.resource_id] != _|_ {detailOf[r.resource_id].parent}, ""][0]
+		label: [if detailOf[r.resource_id] != _|_ {detailOf[r.resource_id].name}, ""][0]
+		qualifier: [if detailOf[r.resource_id] != _|_ {detailOf[r.resource_id].qualifier}, ""][0]
 	}}}
-	let mapped = [for r in byID if _pulumiImport[r.schema] != _|_ {
-		(_pulumiImport[r.schema] & {in: r}).out
+	// An entry with needsDetail is in the file only with its detail row:
+	// its import ID starts with the parent ID.
+	let known = [for r in byID if _pulumiImport[r.schema] != _|_ {
+		r
+		needsDetail: *_pulumiImport[r.schema].needsDetail | false
+	}]
+	let mapped = [for r in known if !r.needsDetail || r.parent != "" {
+		(_pulumiImport[r.schema] & {in: {
+			resource_id: r.resource_id, schema: r.schema, kind: r.kind, key: r.key
+			name:        r.name, id:      r.id, parent:   r.parent, label: r.label, qualifier: r.qualifier
+		}}).out
 		resource_id: r.resource_id
 	}]
 	unmapped: [for r in byID if _pulumiImport[r.schema] == _|_ {r}]
+	detailless: [for r in known if r.needsDetail && r.parent == "" {r}]
 
 	// Names are unique in the file. Resources that share a name get a
 	// number each: web_1, web_2.
@@ -84,6 +104,10 @@ _pulumiImportRows: {
 		noMapping: list.Concat([
 			[if len(unmapped) > 0 {"No import mapping (\(len(unmapped)) resource(s), not in the file):"}],
 			[for r in unmapped {"  \(r.schema) \(r.key)"}],
+		])
+		noDetail: list.Concat([
+			[if len(detailless) > 0 {"No import detail (\(len(detailless)) resource(s), not in the file). Install the pack of these schemas, so that its rules give the zone or account of each resource:"}],
+			[for r in detailless {"  \(r.schema) \(r.key)"}],
 		])
 		preview: [if len(entries) > 0 {"Before the import, run `pulumi preview` on the target stack and make sure it is clean. If another stack manages one of these resources, do not import it: it gets two owners."}]
 	}

@@ -16,9 +16,15 @@ package rules
 // state resources of every type that carries the key on the live side. For
 // gcp.resource that list is _pulumiGCPName (models/pulumi_pack.cue). A pack
 // test holds it equal to the GCP pack's schemas that declare the key.
-// k8s.object is not listed, so every Kubernetes record is unknown.
+// k8s.object is not listed, so every Kubernetes record is unknown. For
+// cloudflare.resource the list is _pulumiCloudflareIDTypes, held equal to
+// the Cloudflare pack's schemas by the same test.
 iac_link_kind_gcp_resource: {
 	head: {rel: "iac_link_kind", args: {kind: "gcp.resource", tool: "pulumi"}}
+}
+
+iac_link_kind_cloudflare_resource: {
+	head: {rel: "iac_link_kind", args: {kind: "cloudflare.resource", tool: "pulumi"}}
 }
 
 // iac_linkable — a record that holds a key of a listed kind. State

@@ -28,13 +28,13 @@ func TestPulumiPackFixtureResources(t *testing.T) {
 	require.NoError(t, r.Err, r.Stdout+r.Stderr)
 	report := checkedModel(t, r.Stdout)
 	require.NotNil(t, report.Populate)
-	require.Equal(t, 27, report.Populate.Records)
+	require.Equal(t, 29, report.Populate.Records)
 
 	byURN := map[string]map[string]any{}
 	for _, rec := range storedRecords(t, "pulumi.#Resource") {
 		byURN[rec["urn"].(string)] = rec
 	}
-	require.Len(t, byURN, 27)
+	require.Len(t, byURN, 29)
 	require.Equal(t, map[string]any{
 		"urn": pulumiDevSecret, "stack": "example-org/example-project/dev",
 		"type": "kubernetes:core/v1:Secret", "id": "apps/app-db", "custom": true, "external": false,
@@ -70,11 +70,18 @@ func TestPulumiPackFixtureResources(t *testing.T) {
 	require.Equal(t, map[string]any{"uid": "3f2b9c1e-7a4d-4c2e-9b1a-0d5e6f7a8b9c", "name": "checkout", "namespace": "shop"},
 		byURN[pulumiDevDeployment]["live"].(map[string]any)["metadata"])
 	require.NotContains(t, byURN[pulumiDevDeployment], "outputs")
+	// live.cloudflare.id: the state id of the Cloudflare types the pack
+	// knows. An unlisted type (a zone setting) gets none, and no input or
+	// output of the record is kept.
+	dnsRecord := byURN["urn:pulumi:dev::example-project::cloudflare:index/dnsRecord:DnsRecord::www"]
+	require.Equal(t, map[string]any{"cloudflare": map[string]any{"id": "0000000000000000000000000000d001"}}, dnsRecord["live"])
+	require.NotContains(t, dnsRecord, "outputs")
+	require.NotContains(t, byURN["urn:pulumi:dev::example-project::cloudflare:index/zoneSetting:ZoneSetting::min-tls"], "live")
 
 	requireNoPlanted(t, pudlDir, "FAKE-NOT-A-SECRET", "fake-not-a-secret", "RkFLRS1OT1QtQS1TRUNSRVQtZGF0YQ==")
 
 	// Providers count as managed; components and external resources do not.
-	requireQuery(t, 19, "pulumi_managed", `"urn":"`+pulumiProdSubnet+`"`)
+	requireQuery(t, 21, "pulumi_managed", `"urn":"`+pulumiProdSubnet+`"`)
 	requireQuery(t, 0, "pulumi_managed", "", "urn=urn:pulumi:prod::example-network::gcp:compute/network:Network::shared")
 	requireQuery(t, 3, "pulumi_ancestor", `"ancestor":"urn:pulumi:prod::example-network::pulumi:pulumi:Stack::example-network-prod"`, "urn="+pulumiProdSubnet)
 	requireQuery(t, 0, "pulumi_ancestor", "", "urn=urn:pulumi:prod::example-network::pulumi:pulumi:Stack::example-network-prod")
@@ -100,7 +107,7 @@ func TestPulumiPackLiveResources(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, res.Inputs, 3)
 	require.Empty(t, res.Failed)
-	require.Len(t, res.Records, 27)
+	require.Len(t, res.Records, 29)
 	for _, rec := range res.Records {
 		obj := rec.(map[string]any)
 		require.NotContains(t, obj, "inputs")

@@ -332,6 +332,26 @@ Cloudflare types need link keys before any of this applies to them.
 The state `id` formats must be read from a real export first, as was done
 for GCP. No guess goes into the table.
 
+As built (step 5, `pudl-19oc.5`):
+
+- The formats come from a scratch stack. One resource of each type was
+  imported with provider version 6, and the state and the import IDs
+  were read from that run.
+- The state `id` of a zone, a DNS record, a ruleset, a tunnel and an
+  Access application is the resource's own ID, with no zone or account.
+  So the key of `cloudflare.resource` is the ID alone. A key that also
+  held the zone or account would need an output of the state resource, and
+  a resource without that output would read as unmanaged.
+- The import ID does start with the zone or account for four of the five
+  types. The live pack gives it in `iac_import_detail(resource_id, parent,
+  name, qualifier)`, with a readable name. The three exports read the
+  relation through `with`. An entry that needs the row and has none is
+  listed in the summary and stays out of the file.
+- R2 buckets have no entry: no import of a bucket was run.
+- The generated program code of a ruleset and of an Access application
+  needs a hand edit, and the next preview then shows an update. See the
+  Pulumi pack README.
+
 ## Safety
 
 - Read-only stays read-only: no new credential, no new scope, no request
@@ -369,7 +389,7 @@ for GCP. No guess goes into the table.
 | 2 | `iac_*` relations, exemption rules for GCP defaults, the check, UI coverage counts (built 2026-12-02, `pudl-19oc.2`; supersedes `pudl-7g8j.7`) | about 1 day |
 | 3 | Named exports over query rows: schema, command, `--out` rules, tests (built 2026-12-02, `pudl-19oc.3`) | about 1 day |
 | 4 | Import map for the ten linked GCP types, the `pulumi-import` export, stack hints, the freshness guard (built 2026-12-02, `pudl-19oc.4`). The scratch-stack run is not done: it needs cloud credentials | about 1 day |
-| 5 | Cloudflare link kind, state `id` formats, import map entries | about 1 day |
+| 5 | Cloudflare link kind, state `id` formats, import map entries for five types (built 2026-12-03, `pudl-19oc.5`). A real `pulumi import` accepted each type and ID format. R2 buckets have no entry | about 1 day |
 | 6 | Component hints (`parent`, `nameTable`): `iac_component_hint` and the `pulumi-import-into-components` export (built 2026-12-02, `pudl-19oc.6`). No run against a real stack yet | about 1 day |
 | 7 | New component instances from known component shapes: `pulumi_component_shape` and the `pulumi-import-new-components` export (built 2026-12-02, `pudl-19oc.8`). No run against a real stack yet, and `remote: true` is never set | about 1 day |
 

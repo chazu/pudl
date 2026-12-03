@@ -159,6 +159,18 @@ _pulumiGCPName: {
 	][0]
 }
 
+// _pulumiCloudflareIDTypes lists the Cloudflare types (provider version 6)
+// whose Pulumi id is the bare ID of the real resource, which the Cloudflare
+// pack's schemas declare as their cloudflare.resource key. Each one was read
+// from the state of a real import. A type that is not listed never links.
+_pulumiCloudflareIDTypes: [
+	"cloudflare:index/zone:Zone",
+	"cloudflare:index/dnsRecord:DnsRecord",
+	"cloudflare:index/ruleset:Ruleset",
+	"cloudflare:index/zeroTrustTunnelCloudflared:ZeroTrustTunnelCloudflared",
+	"cloudflare:index/zeroTrustAccessApplication:ZeroTrustAccessApplication",
+]
+
 // _pulumiResourceTransform keeps the fields of pulumi.#Resource from one
 // state resource. It drops inputs, every output except the identity values
 // in live, propertyDependencies, additionalSecretOutputs and initErrors.
@@ -208,6 +220,9 @@ _pulumiResourceTransform: {
 		}
 		if (in.id & string) != _|_ && (gcpName & string) != _|_ {
 			live: name: gcpName
+		}
+		if (in.id & string) != _|_ && list.Contains(_pulumiCloudflareIDTypes, in.type) {
+			live: cloudflare: id: in.id
 		}
 	}
 }

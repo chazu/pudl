@@ -4,6 +4,21 @@ Living document tracking what is built and what comes next.
 
 ## What's Built
 
+### Pulumi and Cloudflare packs: Cloudflare in IaC coverage and the import file (2026-12-03)
+
+Zones, DNS records, rulesets, tunnels and Access applications of the
+Cloudflare pack declare the `same_resource` kind `cloudflare.resource`,
+keyed by the resource's own ID. The Pulumi pack derives the same key from
+the state `id` of five `cloudflare:index/*` types of provider version 6
+and lists the kind in `iac_link_kind`, so these resources are managed or
+unmanaged. The import map has an entry for each of the five schemas. The
+Cloudflare pack gives the zone or account ID and a readable name in
+`iac_import_detail(resource_id, parent, name, qualifier)`, and the three
+`pulumi-import` exports read it. Each type token, state `id` and import ID
+format comes from a real import into a scratch stack. Not done: R2
+buckets, and exemption rules for records that another system makes. See
+`implog/2026_12_03_pulumi_import_cloudflare.md` (`pudl-19oc.5`).
+
 ### Pulumi pack: import as new component instances (2026-12-02)
 
 The export `pulumi-import-new-components` places unmanaged resources
