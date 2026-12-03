@@ -18,7 +18,7 @@ Installed files, under `.pudl/`:
 | `schema/gcp/owners.cue` | Ownership: the project-to-team table the types share |
 | `schema/gcp/policies.cue` | Best-practice policies |
 | `schema/pudl/rules/gcp_pack.cue` | Datalog rules for the checks |
-| `schema/pudl/rules/gcp_iac.cue` | `iac_exempt` rules: resources that stay outside IaC on purpose |
+| `schema/pudl/rules/gcp_iac.cue` | `iac_exempt` rules: resources that stay outside IaC on purpose. `iac_container` rules: the network or subnet of a resource |
 | `schema/models/gcp_pack.cue` | Collectors, and the optional live settings |
 | `schema/models/gcp_assets.cue`, `gcp_iam.cue`, `gcp_images.cue`, `gcp_hierarchy.cue`, `gcp_project_settings.cue`, `gcp_loadbalancing.cue`, `gcp_dns_records.cue`, `gcp_datastores.cue`, `gcp_sql_backups.cue`, `gcp_deploy.cue` | Cloud Asset Inventory sources and the shape each type is stored in |
 | `schema/models/gcp_pack_checks.cue` | The four check families |
@@ -533,6 +533,19 @@ iac_exempt_sandbox: {
 
 Without the Pulumi pack, a query of `iac_exempt` warns that `iac_managed`
 has no rule. The other rules still work.
+
+### The container of a resource
+
+`iac_container(resource_id, container, via)` names the network or the
+subnet that a resource is in. It resolves the target of each `in_network`
+and `in_subnet` graph edge to the record of that network or subnet. `via`
+is the edge type. The Pulumi pack's `iac_stack_hint` rule reads it: the
+stack that manages the container is a proposal for the owner of the
+resource.
+
+```bash
+pudl query iac_container via=in_network
+```
 
 ## Impact: what depends on this network
 

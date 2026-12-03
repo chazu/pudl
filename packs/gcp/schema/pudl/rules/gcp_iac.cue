@@ -44,3 +44,25 @@ gcp_iac_exempt_gke_made: {
 		{rel: "iac_managed", args: {resource_id: "$C"}},
 	]
 }
+
+// ---- Containers: where an IaC pack looks for a stack to propose. ----
+
+// iac_container(resource_id, container, via) — the network or subnet that a
+// resource is in, as a resource_id. The graph edges (gcp_graph.cue) hold the
+// container as a Compute path, so these rules resolve the path. via is the
+// edge type. The Pulumi pack's iac_stack_hint rule reads this relation.
+gcp_iac_container_network: {
+	head: {rel: "iac_container", args: {resource_id: "$R", container: "$C", via: "in_network"}}
+	body: [
+		{rel: "graph_edge", args: {type: "in_network", source: "$R", target: "$N"}},
+		{rel: "gcp_network", args: {resource_id: "$C", path: "$N"}},
+	]
+}
+
+gcp_iac_container_subnet: {
+	head: {rel: "iac_container", args: {resource_id: "$R", container: "$C", via: "in_subnet"}}
+	body: [
+		{rel: "graph_edge", args: {type: "in_subnet", source: "$R", target: "$S"}},
+		{rel: "gcp_subnet", args: {resource_id: "$C", path: "$S"}},
+	]
+}

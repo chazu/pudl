@@ -723,7 +723,17 @@ name:
 
 The shape gets all rows in one 'in' list and 'out' is the whole document. An
 optional shape.summary (a list of strings) gives lines to print after the
-write. Positional constraints filter the query, as in 'pudl query'.
+write. '{out}' in a summary line becomes the output path. Positional
+constraints filter the query, as in 'pudl query'.
+
+An export can declare a freshness guard:
+
+    freshness: {schemas: ["inventory.#Host"], max_lag: "24h"}
+
+The command then refuses to run when the newest snapshot of those schemas is
+older than the newest snapshot of any other schema by more than max_lag
+(default 24h), or when no snapshot of them exists. --allow-stale turns the
+refusal into a warning.
 
 --out is required. The command refuses a path inside the workspace or inside
 any git work tree, because the file names live resources. It scans the
@@ -739,6 +749,7 @@ Flags:
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
+| `--allow-stale` | bool |  | Run when the export's freshness guard finds stale data |
 | `--out` | string |  | Output file (required; outside the workspace and outside any git work tree) |
 
 ## pudl facts
