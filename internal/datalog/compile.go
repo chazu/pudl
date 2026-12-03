@@ -47,85 +47,35 @@ func CompileWithOptions(rule Rule, scope TemporalScope, opts CompileOptions) (*C
 	var whereParts []string
 	var params []interface{}
 
+	// Positive atoms first, whatever their place in the body: they are the
+	// FROM clause and bind every variable. A negated atom only tests, so it
+	// compiles afterwards against those bindings, as one NOT EXISTS.
 	for i, atom := range rule.Body {
-		alias := fmt.Sprintf("t%d", i)
-
-		override, hasOverride := opts.TableOverrides[atom.Rel]
-		if atomOverride, ok := opts.AtomTableOverrides[i]; ok {
-			override, hasOverride = atomOverride, true
+		if atom.Negated {
+			continue
 		}
-		if hasOverride {
-			fromParts = append(fromParts, fmt.Sprintf("%s %s", override, alias))
-		} else {
-			fromParts = append(fromParts, fmt.Sprintf("%s %s", tableName, alias))
-			whereParts = append(whereParts, fmt.Sprintf("%s.relation = ?", alias))
-			params = append(params, atom.Rel)
+		a, err := compileAtom(rule, i, atom, scope, opts, tableName, varExprs)
+		if err != nil {
+			return nil, err
 		}
-
-		keys := sortedArgKeys(atom.Args)
-		for _, key := range keys {
-			term := atom.Args[key]
-			if term.IsAggregate() {
-				return nil, fmt.Errorf("rule %s: aggregate %s() not allowed in rule body", rule.Name, term.Agg)
-			}
-			var expr string
-			if hasOverride {
-				expr = fmt.Sprintf("%s.%s", alias, quoteIdent(key))
-			} else {
-				expr = fmt.Sprintf("pudl_query_value(%s.args -> %s)", alias, jsonKeyPath(key))
-			}
-
-			if term.IsVariable() {
-				if prev, seen := varExprs[term.Variable]; seen {
-					whereParts = append(whereParts, fmt.Sprintf("%s = %s", prev, expr))
-				} else {
-					varExprs[term.Variable] = expr
-				}
-			} else if term.IsComparison() && term.Ago != nil {
-				// A date against the evaluation time (time-travel's as-of,
-				// else now). Only text compares: julianday reads a number as
-				// a Julian day, and makes a string that is not a date NULL,
-				// which matches nothing.
-				whereParts = append(whereParts, fmt.Sprintf("(typeof(%s) = 'text' AND julianday(%s) %s julianday(?, 'unixepoch'))", expr, expr, term.Cmp))
-				params = append(params, evaluationTime(scope)-*term.Ago)
-			} else if term.IsComparison() {
-				// Numeric comparison constraint, e.g. decayed_worth > 0.25. The
-				// operator is validated by cmpTermPattern, so it is safe to inline.
-				whereParts = append(whereParts, fmt.Sprintf("%s %s ?", expr, term.Cmp))
-				value, err := database.QueryParameter(term.Value)
-				if err != nil {
-					return nil, fmt.Errorf("rule %s argument %s: %w", rule.Name, key, err)
-				}
-				params = append(params, value)
-			} else {
-				whereParts = append(whereParts, fmt.Sprintf("%s = ?", expr))
-				value, err := database.QueryParameter(term.Value)
-				if err != nil {
-					return nil, fmt.Errorf("rule %s argument %s: %w", rule.Name, key, err)
-				}
-				params = append(params, value)
-			}
+		fromParts = append(fromParts, a.from)
+		whereParts = append(whereParts, a.where...)
+		params = append(params, a.params...)
+	}
+	for i, atom := range rule.Body {
+		if !atom.Negated {
+			continue
 		}
-
-		if !hasOverride {
-			if scope.ValidAt != nil {
-				whereParts = append(whereParts,
-					fmt.Sprintf("%s.valid_start <= ?", alias),
-					fmt.Sprintf("(%s.valid_end IS NULL OR %s.valid_end > ?)", alias, alias),
-				)
-				params = append(params, *scope.ValidAt, *scope.ValidAt)
-			}
-
-			if scope.TxAt != nil {
-				whereParts = append(whereParts,
-					fmt.Sprintf("%s.tx_start <= ?", alias),
-					fmt.Sprintf("(%s.tx_end IS NULL OR %s.tx_end > ?)", alias, alias),
-				)
-				params = append(params, *scope.TxAt, *scope.TxAt)
-			} else if scope.ValidAt != nil {
-				whereParts = append(whereParts, fmt.Sprintf("%s.tx_end IS NULL", alias))
-			}
+		a, err := compileAtom(rule, i, atom, scope, opts, tableName, varExprs)
+		if err != nil {
+			return nil, err
 		}
+		sub := "SELECT 1 FROM " + a.from
+		if len(a.where) > 0 {
+			sub += " WHERE " + strings.Join(a.where, " AND ")
+		}
+		whereParts = append(whereParts, "NOT EXISTS ("+sub+")")
+		params = append(params, a.params...)
 	}
 
 	// Head columns are projected in sorted key order, which is the canonical

@@ -4,6 +4,17 @@ Living document tracking what is built and what comes next.
 
 ## What's Built
 
+### Datalog: stratified negation (2026-12-02)
+
+A rule body takes `{not: {rel, args}}`, which holds when no row matches.
+Every variable of a negated atom must be bound by a positive atom, and a
+relation must not depend on its own negation; both are errors that name
+the rule. The SQL compiler emits `NOT EXISTS`, on the acyclic and the
+fixpoint paths, under time travel too. See
+[Datalog: negation](datalog.md#negation) and
+`implog/2026_12_02_datalog_stratified_negation.md`. Step 1 of the import
+plan design (`pudl-19oc.1`).
+
 ### Design: import plan for resources outside IaC (2026-12-02)
 
 An accepted design, not built: stratified negation in the Datalog

@@ -132,6 +132,10 @@ func describeInvalidRules(rules []datalog.Rule) string {
 func ruleBodySummary(r datalog.Rule) string {
 	var rels []string
 	for _, a := range r.Body {
+		if a.Negated {
+			rels = append(rels, "not "+a.Rel)
+			continue
+		}
 		rels = append(rels, a.Rel)
 	}
 	return strings.Join(rels, ", ")

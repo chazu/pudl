@@ -43,9 +43,10 @@ func (p *queryPlan) derived() bool {
 
 // planQuery builds the evaluation plan for relation from valid rules. Only the
 // relation's dependency closure is planned, so an unrelated relation — however
-// deep its recursion — is never evaluated. Aggregation is allowed in any
-// acyclic component; inside a cycle it has no stratified meaning and is
-// rejected.
+// deep its recursion — is never evaluated. Aggregation and negation are
+// allowed in any acyclic component; inside a cycle neither has a stratified
+// meaning and both are rejected. So a negated relation is always complete, in
+// a lower component, before a rule that negates it runs.
 func planQuery(rules []Rule, relation string) (*queryPlan, error) {
 	closure := dependencyClosure(rules, relation)
 	plan := &queryPlan{
@@ -73,6 +74,10 @@ func planQuery(rules []Rule, relation string) (*queryPlan, error) {
 				if ruleAggregates(r) {
 					return nil, fmt.Errorf("relation %q aggregates inside a recursive cycle (%s), which is not supported",
 						rel, strings.Join(c.rels, ", "))
+				}
+				if neg, ok := negatedMember(r, c.rels); ok {
+					return nil, fmt.Errorf("rule %s: relation %q depends on its own negation: it negates %q inside a recursive cycle (%s), which has no stratified meaning",
+						r.Describe(), rel, neg, strings.Join(c.rels, ", "))
 				}
 			}
 		}
@@ -167,6 +172,21 @@ func readsItself(byHead map[string][]Rule, rel string) bool {
 		}
 	}
 	return false
+}
+
+// negatedMember returns a relation of the component that r negates, if any.
+func negatedMember(r Rule, members []string) (string, bool) {
+	for _, a := range r.Body {
+		if !a.Negated {
+			continue
+		}
+		for _, m := range members {
+			if a.Rel == m {
+				return m, true
+			}
+		}
+	}
+	return "", false
 }
 
 func ruleAggregates(r Rule) bool {

@@ -179,7 +179,7 @@ func extractRule(fieldName string, v cue.Value) Rule {
 	}
 
 	for i := 0; bodyList.Next(); i++ {
-		atom, err := extractAtom(bodyList.Value())
+		atom, err := extractBodyAtom(bodyList.Value())
 		if err != nil {
 			return fail(fmt.Errorf("bad body atom %d: %w", i, err))
 		}
@@ -198,12 +198,46 @@ func positionOf(v cue.Value) string {
 	return pos.String()
 }
 
+// extractBodyAtom converts a body element into an Atom: a plain atom, or a
+// negated one written `{not: {rel, args}}`. The wrapper holds nothing else,
+// so a reader cannot take a negated atom for a positive one.
+func extractBodyAtom(v cue.Value) (Atom, error) {
+	notVal := v.LookupPath(cue.ParsePath("not"))
+	if !notVal.Exists() {
+		return extractAtom(v)
+	}
+	fields, err := v.Fields()
+	if err != nil {
+		return Atom{}, err
+	}
+	for fields.Next() {
+		if name := fields.Selector().Unquoted(); name != "not" {
+			return Atom{}, fmt.Errorf("a negated atom is {not: {rel, args}} and nothing else; found %q beside not", name)
+		}
+	}
+	if notVal.IncompleteKind() != cue.StructKind {
+		return Atom{}, fmt.Errorf("not must hold an atom {rel, args}")
+	}
+	if notVal.LookupPath(cue.ParsePath("not")).Exists() {
+		return Atom{}, fmt.Errorf("not cannot be nested")
+	}
+	atom, err := extractAtom(notVal)
+	if err != nil {
+		return Atom{}, fmt.Errorf("not: %w", err)
+	}
+	atom.Negated = true
+	return atom, nil
+}
+
 // extractAtom converts a CUE value into an Atom.
 func extractAtom(v cue.Value) (Atom, error) {
 	relVal := v.LookupPath(cue.ParsePath("rel"))
 	argsVal := v.LookupPath(cue.ParsePath("args"))
 
 	if !relVal.Exists() {
+		if v.LookupPath(cue.ParsePath("not")).Exists() {
+			return Atom{}, fmt.Errorf("not is only allowed in a rule body")
+		}
 		return Atom{}, fmt.Errorf("missing rel")
 	}
 

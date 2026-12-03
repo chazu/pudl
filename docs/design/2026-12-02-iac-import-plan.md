@@ -290,7 +290,7 @@ for GCP. No guess goes into the table.
 
 | Step | Work | Size |
 |---|---|---|
-| 1 | Stratified negation: schema, rule check, strata, SQL compiler, docs, tests | about 2 days |
+| 1 | Stratified negation: schema, rule check, strata, SQL compiler, docs, tests (built 2026-12-02, `pudl-19oc.1`) | about 2 days |
 | 2 | `iac_*` relations, exemption rules for GCP defaults, the check, UI coverage counts (`pudl-7g8j.7`) | about 1 day |
 | 3 | Named exports over query rows: schema, command, `--out` rules, tests | about 1 day |
 | 4 | Import map for the ten linked GCP types, the `pulumi-import` export, stack hints, scratch-stack run | about 1 day |

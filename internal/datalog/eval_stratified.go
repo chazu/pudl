@@ -79,7 +79,9 @@ func fixpointContext(ctx context.Context, tx *sql.Tx, plan *queryPlan, c compone
 		for _, rule := range plan.byHead[rel] {
 			recursive := false
 			for i, atom := range rule.Body {
-				if !member[atom.Rel] {
+				// planQuery rejects a negated member, so a negated atom reads
+				// a lower, finished component and never the delta.
+				if atom.Negated || !member[atom.Rel] {
 					continue
 				}
 				recursive = true

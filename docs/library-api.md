@@ -190,7 +190,8 @@ query that depends on one fails with an error naming it; call `InvalidRules`
 to report them up front.
 
 Types: `Rule`, `Atom`, `Term`, `Tuple` (same underlying types as `factstore`'s
-`Rule`/`Tuple`).
+`Rule`/`Tuple`). A body `Atom` with `Negated: true` is the rule file's
+`{not: {rel, args}}`; see [negation](datalog.md#negation).
 
 ## Example
 

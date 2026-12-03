@@ -51,6 +51,8 @@ func Lint(rules []datalog.Rule, roots []string, declared map[string]map[string]b
 							add("rule %s: relation %s has no arg %q (projected args: %s)", r.Describe(), atom.Rel, arg, argList(declared[atom.Rel]))
 						}
 					}
+				case len(heads[atom.Rel]) == 0 && !stored[atom.Rel] && atom.Negated:
+					add("rule %s: relation %s has no facts, no rule and no schema facts block, so not %s always holds", r.Describe(), atom.Rel, atom.Rel)
 				case len(heads[atom.Rel]) == 0 && !stored[atom.Rel]:
 					add("rule %s: relation %s has no facts, no rule and no schema facts block, so it matches nothing", r.Describe(), atom.Rel)
 				}
