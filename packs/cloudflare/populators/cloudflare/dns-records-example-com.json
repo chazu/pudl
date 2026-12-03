@@ -1,0 +1,129 @@
+[
+  {
+    "id": "0000000000000000000000000000d001",
+    "name": "www.example.com",
+    "type": "A",
+    "content": "203.0.113.10",
+    "proxied": true,
+    "proxiable": true,
+    "ttl": 1,
+    "settings": {},
+    "meta": {
+      "origin_worker_id": "FAKE-CF-RECORD-META"
+    },
+    "comment": "shop load balancer",
+    "tags": [
+      "team:web"
+    ],
+    "created_on": "2024-02-01T08:00:00Z",
+    "modified_on": "2026-09-15T08:00:00Z"
+  },
+  {
+    "id": "0000000000000000000000000000d002",
+    "name": "origin.example.com",
+    "type": "A",
+    "content": "198.51.100.20",
+    "proxied": false,
+    "proxiable": true,
+    "ttl": 300,
+    "settings": {},
+    "meta": {
+      "origin_worker_id": "FAKE-CF-RECORD-META"
+    },
+    "comment": null,
+    "tags": [],
+    "created_on": "2024-02-01T08:00:00Z",
+    "modified_on": "2026-09-15T08:00:00Z"
+  },
+  {
+    "id": "0000000000000000000000000000d003",
+    "name": "app.example.com",
+    "type": "CNAME",
+    "content": "00000000-0000-4000-8000-0000000000e1.cfargotunnel.com",
+    "proxied": true,
+    "proxiable": true,
+    "ttl": 1,
+    "settings": {},
+    "meta": {
+      "origin_worker_id": "FAKE-CF-RECORD-META"
+    },
+    "comment": null,
+    "tags": [],
+    "created_on": "2024-02-01T08:00:00Z",
+    "modified_on": "2026-09-15T08:00:00Z"
+  },
+  {
+    "id": "0000000000000000000000000000d004",
+    "name": "admin.example.com",
+    "type": "CNAME",
+    "content": "00000000-0000-4000-8000-0000000000e1.cfargotunnel.com",
+    "proxied": true,
+    "proxiable": true,
+    "ttl": 1,
+    "settings": {},
+    "meta": {
+      "origin_worker_id": "FAKE-CF-RECORD-META"
+    },
+    "comment": null,
+    "tags": [],
+    "created_on": "2024-02-01T08:00:00Z",
+    "modified_on": "2026-09-15T08:00:00Z"
+  },
+  {
+    "id": "0000000000000000000000000000d005",
+    "name": "example.com",
+    "type": "MX",
+    "content": "mail.example.com",
+    "proxied": false,
+    "proxiable": false,
+    "ttl": 300,
+    "settings": {},
+    "meta": {
+      "origin_worker_id": "FAKE-CF-RECORD-META"
+    },
+    "comment": null,
+    "tags": [],
+    "created_on": "2024-02-01T08:00:00Z",
+    "modified_on": "2026-09-15T08:00:00Z",
+    "priority": 10
+  },
+  {
+    "id": "0000000000000000000000000000d006",
+    "name": "selector1._domainkey.example.com",
+    "type": "TXT",
+    "content": "\"v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC7examplePublicKeyOnly\"",
+    "proxied": false,
+    "proxiable": false,
+    "ttl": 300,
+    "settings": {},
+    "meta": {
+      "origin_worker_id": "FAKE-CF-RECORD-META"
+    },
+    "comment": null,
+    "tags": [],
+    "created_on": "2024-02-01T08:00:00Z",
+    "modified_on": "2026-09-15T08:00:00Z"
+  },
+  {
+    "id": "0000000000000000000000000000d007",
+    "name": "example.com",
+    "type": "CAA",
+    "content": "0 issue \"letsencrypt.org\"",
+    "proxied": false,
+    "proxiable": false,
+    "ttl": 300,
+    "settings": {},
+    "meta": {
+      "origin_worker_id": "FAKE-CF-RECORD-META"
+    },
+    "comment": null,
+    "tags": [],
+    "created_on": "2024-02-01T08:00:00Z",
+    "modified_on": "2026-09-15T08:00:00Z",
+    "data": {
+      "flags": 0,
+      "tag": "issue",
+      "value": "letsencrypt.org"
+    }
+  }
+]

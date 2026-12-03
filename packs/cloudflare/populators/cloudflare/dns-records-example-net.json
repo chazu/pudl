@@ -1,0 +1,36 @@
+[
+  {
+    "id": "0000000000000000000000000000d00b",
+    "name": "example.net",
+    "type": "A",
+    "content": "192.0.2.44",
+    "proxied": false,
+    "proxiable": true,
+    "ttl": 300,
+    "settings": {},
+    "meta": {
+      "origin_worker_id": "FAKE-CF-RECORD-META"
+    },
+    "comment": null,
+    "tags": [],
+    "created_on": "2024-02-01T08:00:00Z",
+    "modified_on": "2026-09-15T08:00:00Z"
+  },
+  {
+    "id": "0000000000000000000000000000d00c",
+    "name": "old.example.net",
+    "type": "CNAME",
+    "content": "00000000-0000-4000-8000-0000000000e2.cfargotunnel.com",
+    "proxied": true,
+    "proxiable": true,
+    "ttl": 1,
+    "settings": {},
+    "meta": {
+      "origin_worker_id": "FAKE-CF-RECORD-META"
+    },
+    "comment": null,
+    "tags": [],
+    "created_on": "2024-02-01T08:00:00Z",
+    "modified_on": "2026-09-15T08:00:00Z"
+  }
+]

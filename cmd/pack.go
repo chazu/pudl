@@ -47,6 +47,10 @@ with a read-only role, and has fixture collectors.
 The argocd pack reads Argo CD Applications and ApplicationSets with kubectl
 and needs the k8s pack.
 
+The cloudflare pack reads Cloudflare accounts, zones, DNS records, zone
+settings, WAF rulesets, tunnels, Access applications and R2 buckets with
+GET requests only, and has posture checks and fixture collectors.
+
 Several names install the packs in the order given; --json takes one.
 
 Example:
@@ -81,6 +85,8 @@ func installPack(cmd *cobra.Command, name string) error {
 		fmt.Fprintln(outw(), "Next: pudl check pulumi-fixture-stacks (fixture; no Pulumi Cloud access)")
 	case "argocd":
 		fmt.Fprintln(outw(), "Next: pudl check argocd-fixture-applications argocd-fixture-applicationsets argocd-fixture-repositories (fixture; no cluster access)")
+	case "cloudflare":
+		fmt.Fprintln(outw(), "Next: pudl check cloudflare-fixture-zones cloudflare-fixture-zone-settings cloudflare-fixture-posture-checks (fixture; no Cloudflare access)")
 	}
 	return nil
 }

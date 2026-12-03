@@ -25,7 +25,9 @@ var errHTTPPopulate = errors.New("http populate")
 //
 // A run whose request fails (a transport error, a non-2xx status, a body
 // that is not JSON, a record the transform rejects) is a failed input, and
-// the other runs go on; with FailFast it fails the populate. A missing token,
+// the other runs go on; with FailFast it fails the populate. A run whose
+// first response has a status of its empty_status, and a body that passes
+// its empty_check if it has one, is an empty input: no records, not failed. A missing token,
 // a guard that does not pass, a failed enumeration, a record that keeps a
 // rejected key, the byte budget and the context ending fail the populate.
 func runHTTP(ctx context.Context, p systemmodel.Populate, req Request) (Result, error) {
@@ -67,9 +69,17 @@ func runHTTP(ctx context.Context, p systemmodel.Populate, req Request) (Result, 
 	}
 	res.Runs = len(runs)
 	for i, run := range runs {
-		records, failure, err := c.observe(run)
+		records, failure, empty, err := c.observe(run)
 		if err != nil {
 			return Result{}, fmt.Errorf("populate run %d (GET %s): %w", i, run.Get, err)
+		}
+		if empty != nil {
+			empty.Run, empty.Request = i, "GET "+run.Get
+			if items != nil {
+				empty.Item = items[i/len(h.Runs)]
+			}
+			res.Empty = append(res.Empty, *empty)
+			continue
 		}
 		if failure != nil {
 			failure.Run, failure.Request = i, "GET "+run.Get
@@ -162,8 +172,16 @@ func (c *httpSource) guard(g *systemmodel.HTTPGuard) error {
 	return nil
 }
 
-// statusError is a non-2xx response; its body is not kept.
-type statusError struct{ code int }
+// statusError is a non-2xx response. body is its decoded JSON body (nil if
+// it is not JSON), held in memory for a run's empty_check only: it is never
+// stored and never part of a message.
+type statusError struct {
+	code int
+	body any
+}
+
+// maxErrorBody bounds how much of a non-2xx response is read.
+const maxErrorBody = 64 << 10
 
 func (e statusError) Error() string {
 	return fmt.Sprintf("HTTP %d %s", e.code, http.StatusText(e.code))
@@ -203,7 +221,13 @@ func (c *httpSource) get(path string) (any, error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return nil, statusError{code: resp.StatusCode}
+		failed := statusError{code: resp.StatusCode}
+		if raw, err := io.ReadAll(io.LimitReader(resp.Body, maxErrorBody)); err == nil {
+			dec := json.NewDecoder(bytes.NewReader(raw))
+			dec.UseNumber()
+			_ = dec.Decode(&failed.body)
+		}
+		return nil, failed
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, c.budget.remaining+1))
 	if err != nil {

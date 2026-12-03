@@ -218,7 +218,8 @@ package systemmodel
 // path is a failed input, unless the run sets records_optional. reject_keys fails
 // the populate, ingesting nothing, when a key of that name is still in any
 // record after the transform. A non-2xx response is a failed input, kept
-// without its body. Errors name paths, never values. base, headers and
+// without its body, unless the run lists the status in empty_status. page,
+// on each or on a run, reads a list over several responses (#HTTPPage). Errors name paths, never values. base, headers and
 // auth.env are recorded with the model instance: keep secrets out of them.
 #HTTPObserve: {
 	schema?:                string
@@ -240,12 +241,27 @@ package systemmodel
 		get:  #HTTPPath
 		list: string & !=""
 		item?: {in: _, out?: _}
-		page?: {next: string & !="", param: string & !=""}
+		page?: #HTTPPage
 	}
 	runs: [#HTTPRun, ...#HTTPRun]
 	timeout?:     string
 	fail_fast?:   bool | *false
 	reject_keys?: [...string & !=""]
+}
+
+// #HTTPPage — a list that spans several responses. With next, pudl follows a
+// continuation token: the response's `next` field, sent back as query
+// parameter `param`, until a response has none. Without next, pudl counts
+// pages: `param` is 1, 2, ... until a page lists nothing, or until the page
+// count at the field path `total`. A declared total that a response lacks,
+// and a page that lists what the page before it listed, are errors.
+//
+//	page: {next: "result_info.cursor", param: "cursor"}
+//	page: {param: "page", total: "result_info.total_pages"}
+#HTTPPage: {
+	param:  string & !=""
+	next?:  string & !=""
+	total?: string & !="" // not with next
 }
 
 // #HTTPPath — a request path (and query) relative to base.
@@ -258,6 +274,20 @@ package systemmodel
 	// records_optional reads a response without the records path as no
 	// records (an API that omits an empty array) instead of a failed input.
 	records_optional?: bool
+	// page reads the records of every page; it needs records.
+	page?: #HTTPPage
+	// empty_status lists response statuses that mean "nothing here", such
+	// as 404 for a resource that was never created: the run is an empty
+	// input (no records, the observation stays complete), not a failed one.
+	empty_status?: [...int & >=400 & <=599]
+	// empty_check narrows empty_status when the status alone is ambiguous
+	// (403 for "product not enabled" and for "permission missing"): in is
+	// the response body, and the run is an empty input only if ok is true.
+	// The body is read in memory for this check and never stored or shown.
+	//
+	//	empty_status: [403]
+	//	empty_check: {in: _, ok: list.Contains([for e in in.errors {e.code}], 10042)}
+	empty_check?: {in: _, ok?: bool}
 	set?: {...}
 	transform?: {in: _, out?: _}
 }

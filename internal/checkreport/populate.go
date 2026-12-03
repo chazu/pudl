@@ -52,14 +52,26 @@ func (p *Populate) writeMarkdown(b *strings.Builder) {
 	}
 }
 
-// writeEmptyInputs lists the runs that matched empty_when: observed with no
+// writeEmptyInputs lists the runs that matched empty_when (commands) or
+// empty_status (HTTP): observed with no
 // records, so they are not failures, but kept visible.
 func (p *Populate) writeEmptyInputs(b *strings.Builder) {
 	if len(p.EmptyInputs) == 0 {
 		return
 	}
-	fmt.Fprintf(b, "- empty inputs: %d of %d runs (matched empty_when; observed with no records)\n", len(p.EmptyInputs), p.Runs)
+	matched := "empty_when"
+	if p.EmptyInputs[0].Request != "" {
+		matched = "empty_status"
+	}
+	fmt.Fprintf(b, "- empty inputs: %d of %d runs (matched %s; observed with no records)\n", len(p.EmptyInputs), p.Runs, matched)
 	for _, e := range p.EmptyInputs {
+		if e.Request != "" {
+			fmt.Fprintf(b, "  - %s: %s\n", e.Label(), e.Reason)
+			if e.Item != "" {
+				fmt.Fprintf(b, "    request: %s\n", e.Request)
+			}
+			continue
+		}
 		fmt.Fprintf(b, "  - %s: exit %d: matched %q\n", e.Label(), e.ExitStatus, e.Pattern)
 		if e.Item != "" {
 			fmt.Fprintf(b, "    argv: %s\n", strings.Join(e.Argv, " "))

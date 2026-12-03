@@ -15,6 +15,7 @@ package pulumi
 		review: status: "draft"
 		// No node: a stack shows through its resources' inspector details.
 		graph: member_only: true
+		graph: display: {code: "STACK", label: "Pulumi stack", class: "logical"}
 		// Arguments the update did not record are left out of the fact.
 		facts: pulumi_stack_source: args: {
 			stack:  "stack"

@@ -1,0 +1,88 @@
+[
+  {
+    "id": "000000000000000000000000000000c1",
+    "name": "example.com",
+    "status": "active",
+    "type": "full",
+    "paused": false,
+    "development_mode": 0,
+    "account": {
+      "id": "000000000000000000000000000000a1",
+      "name": "Example Org"
+    },
+    "owner": {
+      "id": "FAKE-CF-OWNER-ID",
+      "name": "FAKE-CF-OWNER-NAME",
+      "type": "user"
+    },
+    "plan": {
+      "id": "0feeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "name": "Pro Website",
+      "price": 0,
+      "currency": "USD"
+    },
+    "name_servers": [
+      "ada.ns.cloudflare.com",
+      "bob.ns.cloudflare.com"
+    ],
+    "original_name_servers": [
+      "ns1.example-registrar.test"
+    ],
+    "verification_key": "FAKE-CF-VERIFICATION-KEY",
+    "permissions": [
+      "#zone:read",
+      "#dns_records:read"
+    ],
+    "meta": {
+      "step": 2,
+      "page_rule_quota": 3,
+      "phishing_detected": false
+    },
+    "created_on": "2024-01-10T09:05:00Z",
+    "modified_on": "2026-10-01T12:00:00Z",
+    "activated_on": "2024-01-10T10:00:00Z"
+  },
+  {
+    "id": "000000000000000000000000000000c2",
+    "name": "example.net",
+    "status": "active",
+    "type": "full",
+    "paused": true,
+    "development_mode": 0,
+    "account": {
+      "id": "000000000000000000000000000000a1",
+      "name": "Example Org"
+    },
+    "owner": {
+      "id": "FAKE-CF-OWNER-ID",
+      "name": "FAKE-CF-OWNER-NAME",
+      "type": "user"
+    },
+    "plan": {
+      "id": "0feeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "name": "Free Website",
+      "price": 0,
+      "currency": "USD"
+    },
+    "name_servers": [
+      "ada.ns.cloudflare.com",
+      "bob.ns.cloudflare.com"
+    ],
+    "original_name_servers": [
+      "ns1.example-registrar.test"
+    ],
+    "verification_key": "FAKE-CF-VERIFICATION-KEY",
+    "permissions": [
+      "#zone:read",
+      "#dns_records:read"
+    ],
+    "meta": {
+      "step": 2,
+      "page_rule_quota": 3,
+      "phishing_detected": false
+    },
+    "created_on": "2024-01-10T09:05:00Z",
+    "modified_on": "2026-10-01T12:00:00Z",
+    "activated_on": "2024-01-10T10:00:00Z"
+  }
+]

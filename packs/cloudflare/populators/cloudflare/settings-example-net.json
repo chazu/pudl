@@ -1,0 +1,78 @@
+{
+  "success": true,
+  "errors": [],
+  "messages": [],
+  "result": [
+    {
+      "id": "ssl",
+      "value": "flexible",
+      "editable": true,
+      "modified_on": "2026-08-01T00:00:00Z"
+    },
+    {
+      "id": "always_use_https",
+      "value": "off",
+      "editable": true,
+      "modified_on": "2026-08-01T00:00:00Z"
+    },
+    {
+      "id": "min_tls_version",
+      "value": "1.0",
+      "editable": true,
+      "modified_on": "2026-08-01T00:00:00Z"
+    },
+    {
+      "id": "tls_1_3",
+      "value": "off",
+      "editable": true,
+      "modified_on": "2026-08-01T00:00:00Z"
+    },
+    {
+      "id": "security_level",
+      "value": "essentially_off",
+      "editable": true,
+      "modified_on": "2026-08-01T00:00:00Z"
+    },
+    {
+      "id": "automatic_https_rewrites",
+      "value": "on",
+      "editable": true,
+      "modified_on": "2026-08-01T00:00:00Z"
+    },
+    {
+      "id": "browser_check",
+      "value": "on",
+      "editable": true,
+      "modified_on": "2026-08-01T00:00:00Z"
+    },
+    {
+      "id": "minify",
+      "value": {
+        "css": "off",
+        "html": "off",
+        "js": "off"
+      },
+      "editable": true,
+      "modified_on": "2026-08-01T00:00:00Z"
+    },
+    {
+      "id": "browser_cache_ttl",
+      "value": 14400,
+      "editable": true,
+      "modified_on": "2026-08-01T00:00:00Z"
+    },
+    {
+      "id": "security_header",
+      "value": {
+        "strict_transport_security": {
+          "enabled": false,
+          "max_age": 15552000,
+          "include_subdomains": true,
+          "nosniff": true
+        }
+      },
+      "editable": true,
+      "modified_on": "2026-08-01T00:00:00Z"
+    }
+  ]
+}

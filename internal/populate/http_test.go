@@ -38,6 +38,11 @@ func newAPIServer(t *testing.T, routes map[string]string) *apiServer {
 			http.Error(w, `{"message":"secret-body: no such thing"}`, http.StatusNotFound)
 			return
 		}
+		if strings.HasPrefix(body, "status:403:") {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(strings.TrimPrefix(body, "status:403:")))
+			return
+		}
 		if strings.HasPrefix(body, "redirect:") {
 			http.Redirect(w, r, strings.TrimPrefix(body, "redirect:"), http.StatusFound)
 			return
