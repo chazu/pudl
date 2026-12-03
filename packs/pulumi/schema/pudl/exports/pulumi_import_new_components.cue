@@ -24,12 +24,12 @@ import (
 exports: "pulumi-import-new-components": {
 	query:  "pulumi_import_row"
 	format: "json"
-	with: {containers: "iac_container", shapes: "pulumi_component_shape"}
+	with: {containers: "iac_container", shapes: "pulumi_component_shape", details: "iac_import_detail"}
 	freshness: {schemas: ["pulumi.#Resource"], max_lag: "24h"}
 	shape: {
 		in: _
-		with: {containers: _, shapes: _}
-		let set = _pulumiImportRows & {rows: in}
+		with: {containers: _, shapes: _, details: _}
+		let set = _pulumiImportRows & {rows: in, details: with.details}
 		let match = _pulumiComponentMatch & {
 			rows:       in
 			entries:    set.entries
@@ -77,6 +77,7 @@ exports: "pulumi-import-new-components": {
 			set.lines.hints,
 			set.lines.readBy,
 			set.lines.noMapping,
+			set.lines.noDetail,
 			set.lines.preview,
 			[if len(match.used) > 0 {"No entry sets remote: state does not show whether a component type comes from a provider package."}],
 			[if len(match.used) > 0 {"After the import, write each component call in the program by hand, with the instance name from this file. pudl writes no program code."}],

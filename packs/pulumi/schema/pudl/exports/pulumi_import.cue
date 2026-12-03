@@ -15,10 +15,12 @@ exports: "pulumi-import": {
 	format: "json"
 	// Stale Pulumi data makes a managed resource read as unmanaged, and an
 	// import then gives it two owners.
+	with: details: "iac_import_detail"
 	freshness: {schemas: ["pulumi.#Resource"], max_lag: "24h"}
 	shape: {
 		in: _
-		let set = _pulumiImportRows & {rows: in}
+		with: details: _
+		let set = _pulumiImportRows & {rows: in, details: with.details}
 
 		// The file. Each entry holds a type, a name and an ID, and nothing
 		// else: no parent and no provider (the entries are flat), and never
@@ -31,6 +33,7 @@ exports: "pulumi-import": {
 			set.lines.hints,
 			set.lines.readBy,
 			set.lines.noMapping,
+			set.lines.noDetail,
 			set.lines.preview,
 			[if len(set.entries) > 0 {"Next: pulumi import --file {out} --stack <stack>"}],
 		])

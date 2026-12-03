@@ -172,6 +172,9 @@ Notes:
   `http_ratelimit`, `http_request_firewall_managed`). Account-level
   rulesets, and the deprecated firewall rules and rate limits, are not
   read. Add a phase to `_cloudflareRulesetPhases` to read it.
+- IaC coverage: zones, DNS records, rulesets, tunnels and Access
+  applications declare the `cloudflare.resource` key. Accounts, zone
+  settings and R2 buckets declare none, so they read as unknown.
 - There is no check for "no managed WAF ruleset": pudl's rules have no
   negation. `pudl query cloudflare_ruleset phase=http_request_firewall_managed`
   lists the zones that have one.
@@ -194,6 +197,14 @@ Notes:
 
 Every fact also has `entry_id` and `resource_id`. Join a rule or a policy
 to its ruleset or application on `entry_id`.
+
+For an IaC pack (`schema/pudl/rules/cloudflare_iac.cue`), the pack derives
+`iac_import_detail(resource_id, parent, name, qualifier)` for each zone,
+DNS record, ruleset, tunnel and Access application. `parent` is the ID of
+the resource's zone or account. `name` and `qualifier` make a readable
+resource name: a record's name and type, a ruleset's zone name and phase.
+The Pulumi pack reads the relation when it writes an import file. See
+"Import file" in `packs/pulumi/README.md`.
 
 ```bash
 pudl query cloudflare_dns_record type=A proxied=false   # addresses published as they are

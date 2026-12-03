@@ -8,6 +8,8 @@ package cloudflare
 		schema_type:   "base"
 		resource_type: "cloudflare.tunnel"
 		identity_fields: ["id"]
+		// The IaC state resource of this tunnel has the same ID.
+		same_resource: [{kind: "cloudflare.resource", key: id: "id"}]
 		review: status: "draft"
 		owner: map: {path: "account_id", owners: _cloudflareAccountOwners}
 		graph: {name: "name", account: "account_id"}
@@ -49,6 +51,8 @@ package cloudflare
 		schema_type:   "base"
 		resource_type: "cloudflare.access.app"
 		identity_fields: ["id"]
+		// The IaC state resource of this application has the same ID.
+		same_resource: [{kind: "cloudflare.resource", key: id: "id"}]
 		review: status: "draft"
 		owner: map: {path: "account_id", owners: _cloudflareAccountOwners}
 		graph: {name: "name", account: "account_id"}

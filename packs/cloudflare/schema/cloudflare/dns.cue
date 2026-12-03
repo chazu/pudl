@@ -9,6 +9,8 @@ package cloudflare
 		schema_type:   "base"
 		resource_type: "cloudflare.dns.record"
 		identity_fields: ["id"]
+		// The IaC state resource of this record has the same ID.
+		same_resource: [{kind: "cloudflare.resource", key: id: "id"}]
 		review: status: "draft"
 		owner: map: {path: "zone_id", owners: _cloudflareZoneOwners}
 		// Published values that look like secrets: DKIM keys, site

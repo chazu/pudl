@@ -15,6 +15,8 @@ package cloudflare
 		schema_type:   "base"
 		resource_type: "cloudflare.ruleset"
 		identity_fields: ["id"]
+		// The IaC state resource of this ruleset has the same ID.
+		same_resource: [{kind: "cloudflare.resource", key: id: "id"}]
 		review: status: "draft"
 		owner: map: {path: "zone_id", owners: _cloudflareZoneOwners}
 		graph: name: {path: "phase", prepend: "Ruleset · "}

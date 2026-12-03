@@ -56,7 +56,8 @@ func TestPulumiPackIaCStates(t *testing.T) {
 	importRecords(t, "shared.json", "gcp.#Network", `[{"kind": "compute#network", "project": "example-project",
 		"name": "shared", "selfLink": "`+iacComputeAPI+`projects/example-project/global/networks/shared"}]`)
 
-	requireQuery(t, 1, "iac_link_kind", `"kind":"gcp.resource","tool":"pulumi"`)
+	requireQuery(t, 2, "iac_link_kind", `"kind":"gcp.resource","tool":"pulumi"`)
+	requireQuery(t, 1, "iac_link_kind", `"tool":"pulumi"`, "kind=cloudflare.resource")
 
 	const prodStack = `"stack":"example-org/example-network/prod","tool":"pulumi"`
 	requireQuery(t, 7, "iac_managed", prodStack+`,"urn":"urn:pulumi:prod::example-network::example:index:Network$gcp:compute/network:Network::prod-vpc"`)

@@ -11,6 +11,13 @@ same_resource_kind_gcp_resource: {
 		meaning: "A Google Cloud resource, keyed by its relative resource name."}}
 }
 
+// cloudflare.resource — a Cloudflare resource by its own ID. The Cloudflare
+// pack declares the same fact, so either pack alone passes doctor.
+same_resource_kind_cloudflare_resource: {
+	head: {rel: "same_resource_kind", args: {kind: "cloudflare.resource", label: "Cloudflare resource",
+		meaning: "A Cloudflare zone, DNS record, ruleset, tunnel or Access application, keyed by its ID."}}
+}
+
 // pulumi_managed — a real resource that a stack creates and manages: not a
 // component (custom: false) and not one it only reads (external: true).
 pulumi_managed: {

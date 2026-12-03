@@ -183,5 +183,44 @@
     },
     "parent": "urn:pulumi:dev::example-project::example:index:App::app",
     "provider": "urn:pulumi:dev::example-project::pulumi:providers:kubernetes::cluster::00000000-0000-4000-8000-0000000000d2"
+  },
+  {
+    "urn": "urn:pulumi:dev::example-project::cloudflare:index/dnsRecord:DnsRecord::www",
+    "custom": true,
+    "id": "0000000000000000000000000000d001",
+    "type": "cloudflare:index/dnsRecord:DnsRecord",
+    "inputs": {
+      "zoneId": "000000000000000000000000000000c1",
+      "name": "www.example.com",
+      "type": "A",
+      "comment": "FAKE-NOT-A-SECRET-record-input"
+    },
+    "outputs": {
+      "id": "0000000000000000000000000000d001",
+      "zoneId": "000000000000000000000000000000c1",
+      "name": "www.example.com",
+      "comment": "FAKE-NOT-A-SECRET-record-output"
+    },
+    "parent": "urn:pulumi:dev::example-project::pulumi:pulumi:Stack::example-project-dev",
+    "created": "2026-01-01T00:00:00.000Z",
+    "modified": "2026-01-01T00:00:00.000Z"
+  },
+  {
+    "urn": "urn:pulumi:dev::example-project::cloudflare:index/zoneSetting:ZoneSetting::min-tls",
+    "custom": true,
+    "id": "min_tls_version",
+    "type": "cloudflare:index/zoneSetting:ZoneSetting",
+    "inputs": {
+      "zoneId": "000000000000000000000000000000c1",
+      "settingId": "min_tls_version",
+      "value": "1.2"
+    },
+    "outputs": {
+      "id": "min_tls_version",
+      "zoneId": "000000000000000000000000000000c1"
+    },
+    "parent": "urn:pulumi:dev::example-project::pulumi:pulumi:Stack::example-project-dev",
+    "created": "2026-01-01T00:00:00.000Z",
+    "modified": "2026-01-01T00:00:00.000Z"
   }
 ]

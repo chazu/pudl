@@ -38,8 +38,12 @@ package cloudflare
 		identity_fields: ["id"]
 		review: status: "draft"
 		owner: map: {path: "id", owners: _cloudflareZoneOwners}
-		// The zone's settings record is the same graph node.
-		same_resource: [{kind: "cloudflare.zone", key: id: "id"}]
+		// The zone's settings record is the same graph node. The second
+		// key links the zone to the IaC state resource with the same ID.
+		same_resource: [
+			{kind: "cloudflare.zone", key: id: "id"},
+			{kind: "cloudflare.resource", key: id: "id"},
+		]
 		graph: {name: "name", account: "account_id"}
 		graph: display: {code: "ZONE", label: "Zone", class: "edge"}
 		graph: network: {group: true, via: ["in_account"]}

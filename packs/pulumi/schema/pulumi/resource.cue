@@ -17,11 +17,13 @@ package pulumi
 		graph: member_only: true
 		graph: display: {code: "PUL", label: "Pulumi resource", class: "logical"}
 		// The real resource this state resource stands for: a Kubernetes
-		// object by its UID, or a GCP resource by its relative name
-		// (live.name, built from id for the types the collector knows).
+		// object by its UID, a GCP resource by its relative name
+		// (live.name, built from id for the types the collector knows), or
+		// a Cloudflare resource by its ID (live.cloudflare.id).
 		same_resource: [
 			{kind: "k8s.object", key: uid: "live.metadata.uid"},
 			{kind: "gcp.resource", key: name: "live.name"},
+			{kind: "cloudflare.resource", key: id: "live.cloudflare.id"},
 		]
 		// A root resource has no parent: rules match has_parent: true
 		// before they join on parent, which reads as null otherwise.
@@ -78,5 +80,7 @@ package pulumi
 		}
 		// gcp:* types: the relative resource name, projects/P/....
 		name?: =~"^(projects|b)/"
+		// cloudflare:* types the collector knows: the resource's own ID.
+		cloudflare?: id?: !=""
 	}
 }

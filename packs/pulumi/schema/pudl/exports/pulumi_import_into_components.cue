@@ -20,12 +20,12 @@ import (
 exports: "pulumi-import-into-components": {
 	query:  "pulumi_import_row"
 	format: "json"
-	with: hints: "iac_component_hint"
+	with: {hints: "iac_component_hint", details: "iac_import_detail"}
 	freshness: {schemas: ["pulumi.#Resource"], max_lag: "24h"}
 	shape: {
 		in: _
-		with: hints: _
-		let set = _pulumiImportRows & {rows: in}
+		with: {hints: _, details: _}
+		let set = _pulumiImportRows & {rows: in, details: with.details}
 
 		// resource_id to its stack hints, then to the components of those
 		// stacks that hold a resource in the same container.
@@ -89,6 +89,7 @@ exports: "pulumi-import-into-components": {
 			set.lines.hints,
 			set.lines.readBy,
 			set.lines.noMapping,
+			set.lines.noDetail,
 			set.lines.preview,
 			[if len(comps) > 0 {"After the import, declare each child inside its component by hand, with the name from this file. pudl writes no program code."}],
 			[if len(set.entries) > 0 {"Next: pulumi import --file {out} --stack <stack> --generate-code=false"}],
