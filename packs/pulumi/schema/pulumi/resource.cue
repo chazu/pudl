@@ -35,6 +35,9 @@ package pulumi
 			external:   "external"
 			parent:     "parent"
 			has_parent: {exists: "parent"}
+			// The component shape rules read the name pattern of a child.
+			name_suffix:     "nameSuffix"
+			has_name_suffix: {exists: "nameSuffix"}
 		}
 	}
 	// urn:pulumi:<stack>::<project>::<type chain>::<name>
@@ -55,6 +58,10 @@ package pulumi
 	external: bool
 	protect?: bool
 	parent?:  string
+	// The name after the parent's name ("-subnet" for east-subnet under
+	// east). Absent when the name does not start with the parent's name,
+	// or is equal to it.
+	nameSuffix?: !=""
 	dependencies?: [...string]
 	created?:        string
 	modified?:       string

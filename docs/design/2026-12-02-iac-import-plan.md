@@ -274,6 +274,21 @@ As built (step 6, `pudl-19oc.6`):
   exports share the import map. See
   [Export rows as one document](../datalog.md#export-rows-as-one-document).
 
+As built (`pudl-19oc.8`, new component instances):
+
+- `pulumi_component_shape(shape, stack, type, child_type, suffix,
+  instances, confidence)` comes from stack state only. The one name
+  pattern is `<component name><suffix>` with a suffix that is not empty.
+  An instance with a child of another name, or with a child component,
+  gives no shape. A shape seen in one instance has `confidence: "low"`.
+- The export `pulumi-import-new-components` writes one `{type, name,
+  component: true}` entry for each full match of a shape with two
+  instances or more, and sets `parent` on its children. A partial match, a
+  name that does not fit, a match of a low-confidence shape and a match
+  that competes with another one go to lists in the summary.
+- No entry sets `remote: true`. State does not show whether a component
+  type comes from a provider package.
+
 #### Spike result: components in the import file (2026-12-02, `pudl-19oc.7`)
 
 Run on a scratch stack with a local file backend, Pulumi v3.268.0, a
@@ -356,6 +371,7 @@ for GCP. No guess goes into the table.
 | 4 | Import map for the ten linked GCP types, the `pulumi-import` export, stack hints, the freshness guard (built 2026-12-02, `pudl-19oc.4`). The scratch-stack run is not done: it needs cloud credentials | about 1 day |
 | 5 | Cloudflare link kind, state `id` formats, import map entries | about 1 day |
 | 6 | Component hints (`parent`, `nameTable`): `iac_component_hint` and the `pulumi-import-into-components` export (built 2026-12-02, `pudl-19oc.6`). No run against a real stack yet | about 1 day |
+| 7 | New component instances from known component shapes: `pulumi_component_shape` and the `pulumi-import-new-components` export (built 2026-12-02, `pudl-19oc.8`). No run against a real stack yet, and `remote: true` is never set | about 1 day |
 
 Step 2 is useful alone: it gives the list of what is outside IaC. Steps 3
 and 4 turn that list into a file. Step 5 can move ahead of step 4 if

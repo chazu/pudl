@@ -24,6 +24,9 @@ Installed files, under `.pudl/`:
 | `schema/pudl/rules/pulumi_import.cue` | `iac_stack_hint`, `iac_component_hint` and `pulumi_import_row`, the rows of the import file |
 | `schema/pudl/exports/pulumi_import.cue` | The `pulumi-import` export: flat entries |
 | `schema/pudl/exports/pulumi_import_into_components.cue` | The `pulumi-import-into-components` export: entries with a parent |
+| `schema/pudl/rules/pulumi_component.cue` | `pulumi_component_shape` and the relations it reads |
+| `schema/pudl/exports/pulumi_import_new_components.cue` | The `pulumi-import-new-components` export: entries under new component instances |
+| `schema/pudl/exports/pulumi_import_match.cue` | `_pulumiComponentMatch`: fits unmanaged resources to component shapes |
 | `schema/pudl/exports/pulumi_import_map.cue` | `_pulumiImport`, the import map |
 | `schema/pudl/exports/pulumi_import_rows.cue` | `_pulumiImportRows`: the entries and summary lines that the exports share |
 | `populators/pulumi/*.json` | Fixtures: guard responses, a stack list in two pages, update histories, states |
@@ -123,6 +126,7 @@ One record per resource in a stack's state, components included. Identity:
 | --- | --- |
 | `urn`, `type`, `id`, `custom`, `external`, `protect`, `parent`, `dependencies`, `created`, `modified`, `sourcePosition` | The same fields (`external` is `false` when absent) |
 | `name`, `depth` | From the URN: its last segment, and the length of its type chain (0 for the stack's root resource) |
+| `nameSuffix` | The name after the parent's name (`-subnet` for `east-subnet` under `east`). Absent when the name does not start with the parent's name, or is equal to it |
 | `provider` | The provider reference without its `::<id>` suffix |
 | `live.metadata.uid`, `.name`, `.namespace` | `outputs.metadata` of `kubernetes:*` types, plain strings only |
 | `live.name` | The relative resource name of a GCP resource, built from `id` for the types below |
@@ -184,7 +188,7 @@ stack, is left out of the graph and counted under coverage as
 
 | Relation | Arguments |
 | --- | --- |
-| `pulumi_resource` (fact) | `urn`, `stack`, `type`, `name`, `depth`, `custom`, `external`, `parent`, `has_parent` |
+| `pulumi_resource` (fact) | `urn`, `stack`, `type`, `name`, `depth`, `custom`, `external`, `parent`, `has_parent`, `name_suffix`, `has_name_suffix` |
 | `pulumi_stack_source` (fact) | `stack`, `repo`, `root`, `commit`, `dirty` |
 | `pulumi_managed` (rule) | `urn`, `stack`: `custom` and not `external`, providers included |
 | `pulumi_ancestor` (rule) | `urn`, `ancestor`: every resource above `urn` in its parent chain |
@@ -389,6 +393,87 @@ design's spike result): the child got a URN under the component, and
 `pulumi preview` showed no changes after the hand edit. No run has checked
 a file from this export against a real stack yet.
 
+### New component instances from known component shapes
+
+The `pulumi-import-new-components` export places unmanaged resources under
+a new instance of a component that the hinted stack already uses:
+
+```bash
+pudl check <live collectors> pulumi-stacks pulumi-resources
+pudl query pulumi_component_shape stack=<org>/<project>/<stack>
+pudl export rows pulumi-import-new-components stack=<org>/<project>/<stack> --out ~/imports/sites.json
+```
+
+pudl reads component shapes from collected stack state only. It reads no
+provider schema and no program source. It covers components from provider
+packages and components from your own programs alike, because both are
+the same record in state.
+
+| Relation | Arguments |
+| --- | --- |
+| `pulumi_component` (rule) | `urn`, `stack`, `type`, `name`: a resource with `custom: false` below the stack's root resource |
+| `pulumi_component_no_pattern` (rules) | `urn`, `reason`: an instance that gives no shape. `child-name`: a managed child has a name outside the pattern. `child-component`: a child is a component |
+| `pulumi_component_child` (rule) | `component`, `stack`, `type`, `child_type`, `suffix`: one managed child of an instance that has a pattern |
+| `pulumi_component_shape_of` (rule) | `component`, `shape`: the shape of an instance. A shape is named by the least URN of its instances |
+| `pulumi_component_shape` (rules) | `shape`, `stack`, `type`, `child_type`, `suffix`, `instances`, `confidence`: one row per child of a shape |
+
+A shape is one set of children that instances of a component type hold in
+one stack. Each distinct set is a shape of its own. `instances` counts the
+instances with that set. `confidence` is `seen` for two instances or more,
+and `low` for one instance, because one instance does not show which part
+of a name is fixed.
+
+The match, per stack hint of a resource:
+
+1. A resource fits a child of a shape when the types are equal and the
+   resource's name ends with the child's suffix. The rest of the name is
+   the name of the new instance (`north` for `north-subnet`).
+2. The fits of one shape, one instance name and one container
+   (`iac_container`) are a match. A match is full when each child of the
+   shape has one resource.
+3. A full match of a `seen` shape gives one entry `{type, name,
+   component: true}` with no `id`, and its children get `parent: <name>`.
+   No `nameTable` entry is needed.
+
+The export never guesses. These cases go to lists in the summary, and the
+resources stay flat:
+
+- A partial match: a child has no resource, or more than one.
+- A name that fits no child, for a resource whose type is a child of a
+  shape. A child with another name imports without an error, and the next
+  preview replaces it.
+- A full match of a `low` shape.
+- A full match that shares a resource with another full match.
+- A full match whose instance name or child name would be in the file
+  twice.
+
+The summary prints each new instance with its component type, its stack
+and its children. pudl writes no program code: write each component call
+by hand, with the instance name from the file.
+
+Limits:
+
+- The one name pattern is `<component name><suffix>`, with a suffix that
+  is not empty. An instance with a managed child of another name gives no
+  shape. That includes a child with the component's own name: the file
+  would then hold that name twice.
+- An instance with a child component gives no shape. An instance with no
+  managed child gives no shape. A child that the stack only reads is not
+  part of a shape.
+- A shape belongs to one stack. A resource is matched to the shapes of its
+  stack hints only, so a resource with no stack hint is never matched.
+- The resource's name in the file comes from its live name (the import
+  map). A component that gives its children other names does not match.
+- No entry sets `remote: true`. State does not show whether a component
+  type comes from a provider package: the record is the same in both
+  cases, and a provider resource of the type's package in the stack does
+  not prove it (some provider SDKs build components in the program). The
+  design's spike did not confirm `remote: true` with a real provider
+  component.
+- Records collected before this version have no `nameSuffix`. Run the
+  Pulumi collectors again, or no instance has a pattern.
+- No run has checked a file from this export against a real stack yet.
+
 ## Fixtures
 
 The response shapes come from a live check with a read-only org token
@@ -400,7 +485,8 @@ Secret with a last-applied annotation, a ConfigMap with a secret envelope
 as its name, a `command:local:Command` with env values, a SQL user with
 a plaintext password and a Deployment with an env value in its outputs.
 `resources-prod.json` holds GCP resources whose ids match the GCP pack's
-fixtures, so `cmd/pulumi_pack_links_test.go` can check the links with both
+fixtures, and two instances of one component shape (`example:index:Site`),
+so `cmd/pulumi_pack_links_test.go` can check the links with both
 packs installed. Planted values (`FAKE-NOT-A-SECRET-*`) must never reach the
 catalog. `cmd/pulumi_pack_test.go` and `cmd/pulumi_pack_resources_test.go`
 search every stored file for them.

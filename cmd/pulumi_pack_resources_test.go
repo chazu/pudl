@@ -28,17 +28,17 @@ func TestPulumiPackFixtureResources(t *testing.T) {
 	require.NoError(t, r.Err, r.Stdout+r.Stderr)
 	report := checkedModel(t, r.Stdout)
 	require.NotNil(t, report.Populate)
-	require.Equal(t, 21, report.Populate.Records)
+	require.Equal(t, 27, report.Populate.Records)
 
 	byURN := map[string]map[string]any{}
 	for _, rec := range storedRecords(t, "pulumi.#Resource") {
 		byURN[rec["urn"].(string)] = rec
 	}
-	require.Len(t, byURN, 21)
+	require.Len(t, byURN, 27)
 	require.Equal(t, map[string]any{
 		"urn": pulumiDevSecret, "stack": "example-org/example-project/dev",
 		"type": "kubernetes:core/v1:Secret", "id": "apps/app-db", "custom": true, "external": false,
-		"name": "app-db", "depth": float64(2),
+		"name": "app-db", "depth": float64(2), "nameSuffix": "-db",
 		"parent":       "urn:pulumi:dev::example-project::example:index:App::app",
 		"provider":     "urn:pulumi:dev::example-project::pulumi:providers:kubernetes::cluster",
 		"dependencies": []any{"urn:pulumi:dev::example-project::pulumi:providers:kubernetes::cluster"},
@@ -74,7 +74,7 @@ func TestPulumiPackFixtureResources(t *testing.T) {
 	requireNoPlanted(t, pudlDir, "FAKE-NOT-A-SECRET", "fake-not-a-secret", "RkFLRS1OT1QtQS1TRUNSRVQtZGF0YQ==")
 
 	// Providers count as managed; components and external resources do not.
-	requireQuery(t, 15, "pulumi_managed", `"urn":"`+pulumiProdSubnet+`"`)
+	requireQuery(t, 19, "pulumi_managed", `"urn":"`+pulumiProdSubnet+`"`)
 	requireQuery(t, 0, "pulumi_managed", "", "urn=urn:pulumi:prod::example-network::gcp:compute/network:Network::shared")
 	requireQuery(t, 3, "pulumi_ancestor", `"ancestor":"urn:pulumi:prod::example-network::pulumi:pulumi:Stack::example-network-prod"`, "urn="+pulumiProdSubnet)
 	requireQuery(t, 0, "pulumi_ancestor", "", "urn=urn:pulumi:prod::example-network::pulumi:pulumi:Stack::example-network-prod")
@@ -100,7 +100,7 @@ func TestPulumiPackLiveResources(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, res.Inputs, 3)
 	require.Empty(t, res.Failed)
-	require.Len(t, res.Records, 21)
+	require.Len(t, res.Records, 27)
 	for _, rec := range res.Records {
 		obj := rec.(map[string]any)
 		require.NotContains(t, obj, "inputs")

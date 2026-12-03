@@ -24,6 +24,46 @@
     "parent": "urn:pulumi:prod::example-network::example:index:Network$example:index:Subnets::core-subnets"
   },
   {
+    "urn": "urn:pulumi:prod::example-network::example:index:Site::east",
+    "custom": false,
+    "type": "example:index:Site",
+    "parent": "urn:pulumi:prod::example-network::pulumi:pulumi:Stack::example-network-prod"
+  },
+  {
+    "urn": "urn:pulumi:prod::example-network::example:index:Site$gcp:compute/subnetwork:Subnetwork::east-subnet",
+    "custom": true,
+    "id": "projects/example-project/regions/us-east1/subnetworks/east-subnet",
+    "type": "gcp:compute/subnetwork:Subnetwork",
+    "parent": "urn:pulumi:prod::example-network::example:index:Site::east"
+  },
+  {
+    "urn": "urn:pulumi:prod::example-network::example:index:Site$gcp:compute/router:Router::east-router",
+    "custom": true,
+    "id": "projects/example-project/regions/us-east1/routers/east-router",
+    "type": "gcp:compute/router:Router",
+    "parent": "urn:pulumi:prod::example-network::example:index:Site::east"
+  },
+  {
+    "urn": "urn:pulumi:prod::example-network::example:index:Site::west",
+    "custom": false,
+    "type": "example:index:Site",
+    "parent": "urn:pulumi:prod::example-network::pulumi:pulumi:Stack::example-network-prod"
+  },
+  {
+    "urn": "urn:pulumi:prod::example-network::example:index:Site$gcp:compute/subnetwork:Subnetwork::west-subnet",
+    "custom": true,
+    "id": "projects/example-project/regions/us-west1/subnetworks/west-subnet",
+    "type": "gcp:compute/subnetwork:Subnetwork",
+    "parent": "urn:pulumi:prod::example-network::example:index:Site::west"
+  },
+  {
+    "urn": "urn:pulumi:prod::example-network::example:index:Site$gcp:compute/router:Router::west-router",
+    "custom": true,
+    "id": "projects/example-project/regions/us-west1/routers/west-router",
+    "type": "gcp:compute/router:Router",
+    "parent": "urn:pulumi:prod::example-network::example:index:Site::west"
+  },
+  {
     "urn": "urn:pulumi:prod::example-network::gcp:compute/network:Network::shared",
     "custom": true,
     "external": true,
