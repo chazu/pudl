@@ -5,7 +5,7 @@ Date: 2026-12-02
 Wrote `docs/design/2026-12-02-iac-import-plan.md`, the design for a check
 that lists live resources no Pulumi stack manages and for a command that
 writes a Pulumi bulk import file for them. No code changed. Status:
-proposed, not yet accepted.
+accepted 2026-12-02.
 
 ## Decisions proposed
 
@@ -22,10 +22,22 @@ proposed, not yet accepted.
 6. pudl writes the file only. It does not run `pulumi import` and does not
    write to a stack.
 
+## Decisions made by the owner
+
+1. 2026-12-02: Kubernetes objects are out of the first version. `k8s.object`
+   is not an IaC link kind, so Kubernetes records read as unknown.
+2. 2026-12-02: negation syntax is the wrapper `{not: {rel, args}}`, not a
+   `negate: true` field on the atom.
+3. 2026-12-02: a resource that stacks only read (`external: true`) stays
+   unmanaged, with a note from the new relation `iac_read_by` that names
+   each stack that reads it.
+4. 2026-12-02: the import file sets no provider version; the target
+   stack's own provider decides.
+
 ## Public API (planned, not built)
 
 Relations: `iac_linkable`, `iac_link_kind`, `iac_managed`, `iac_exempt`,
-`iac_unmanaged`, `iac_stack_hint`, later `iac_component_hint`. Check:
+`iac_unmanaged`, `iac_read_by`, `iac_stack_hint`, later `iac_component_hint`. Check:
 `iac-unmanaged`. Export: `pulumi-import`. Setting: `_pulumiImport`. Link
 kind: `cloudflare.resource`.
 
@@ -33,5 +45,4 @@ kind: `cloudflare.resource`.
 
 Component hints (`parent` and `nameTable` in the import file), Cloudflare
 link keys, exemptions for objects that Argo CD or Helm deploys. The doc
-absorbs `pudl-7g8j.7`; no other issues are filed until the design is
-accepted.
+absorbs `pudl-7g8j.7`; no other issues are filed yet.

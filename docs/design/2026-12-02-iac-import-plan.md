@@ -1,6 +1,7 @@
 # Import plan: bring live resources under Pulumi
 
-Status: proposed 2026-12-02. Not yet accepted; no issues filed except
+Status: accepted 2026-12-02, with the owner's four decisions under
+[open questions](#open-questions). Not built. No issues filed yet except
 `pudl-7g8j.7`, which this design absorbs. Builds on
 [shared identity across schemas](2026-11-05-shared-identity-across-schemas.md)
 and the [Pulumi pack](2026-11-06-pulumi-pack.md).
@@ -75,6 +76,9 @@ Rules:
   evaluator needs no change, because a negated relation is always complete
   in a lower stratum before its reader runs.
 - Temporal modes apply to the negated atom exactly as to a positive one.
+- The docs state how this differs from a comparison such as `"!=80"` in a
+  body argument: that filters a value in a matched row; `not` tests that
+  no row matches.
 
 Alternative considered: compute "unmanaged" in Go inside
 `internal/sameresource` and write it as a projected fact, as
@@ -99,7 +103,7 @@ Relations (tool-neutral names; the Pulumi pack supplies the rules):
 | Relation | Arguments | Source |
 |---|---|---|
 | `iac_linkable` | `resource_id`, `schema`, `kind`, `key` | Rule: the record has a `same_resource_key` of a kind listed in `iac_link_kind` |
-| `iac_link_kind` | `kind`, `tool` | Facts in the Pulumi pack: `gcp.resource`, `k8s.object` |
+| `iac_link_kind` | `kind`, `tool` | Facts in the Pulumi pack: `gcp.resource` only in the first version |
 | `iac_managed` | `resource_id`, `tool`, `stack`, `urn` | Rule: `same_resource` joins the record to a `pulumi_managed` resource |
 | `iac_exempt` | `resource_id`, `reason` | Rules in any pack, and in the workspace (section 3) |
 | `iac_unmanaged` | `resource_id`, `schema`, `kind`, `key` | Rule: linkable, not managed, not exempt, and not a Pulumi record itself |
@@ -121,6 +125,26 @@ tuned:
 
 `pudl ui` coverage gains the same three counts. This closes `pudl-7g8j.7`.
 
+A resource that a program reads with a get function is in the state with
+`external: true`. It is not in `pulumi_managed`, so if no other stack
+manages it, it is unmanaged: someone made it outside IaC and a program
+depends on it. Such a row is kept, not hidden, and carries a note:
+
+| Relation | Arguments | Source |
+|---|---|---|
+| `iac_read_by` | `resource_id`, `tool`, `stack`, `urn` | Rule: `same_resource` joins the record to a state resource with `external: true` |
+
+The check's findings and the export's summary print the stacks from
+`iac_read_by` beside the resource. An import into a stack that reads the
+resource also needs a code change: the get call must become a normal
+declaration, or the program declares the resource twice.
+
+Kubernetes objects are out of the first version (owner's decision,
+2026-12-02). `k8s.object` is not in `iac_link_kind`, so every Kubernetes
+record reads as unknown: it is in no check result and in no import file.
+The kind joins the list only after the exemptions for objects that another
+tool deploys exist and are checked against live data.
+
 ### 3. Exemptions
 
 Many resources are unmanaged on purpose. Without exemptions the check is
@@ -130,7 +154,7 @@ noise and nobody reads it.
 |---|---|---|
 | Provider defaults | A project's default network and default service accounts | The live pack (GCP) |
 | Made by a managed parent | Firewall rules, addresses and node resources that a managed cluster makes | The live pack, by naming convention or label |
-| Deployed by another tool | A Kubernetes object that an Argo CD Application or a Helm release deploys | The Argo CD pack: `deployed_by` gives the row |
+| Deployed by another tool (not in the first version) | A Kubernetes object that an Argo CD Application or a Helm release deploys | The Argo CD pack: `deployed_by` gives the row |
 | Local decisions | A project or zone left outside IaC | Workspace rules, or a waiver on the finding |
 
 Each is one rule with head `iac_exempt`. `reason` is a short constant, so a
@@ -190,7 +214,9 @@ pudl export rows pulumi-import schema=gcp.#Network project=<id> --out import.jso
 
 The Pulumi pack ships the `pulumi-import` export. Its shape applies
 `_pulumiImport` per row, makes names unique within the file, and leaves
-`parent` and `provider` unset (section 6).
+`parent` and `provider` unset (section 6). It never sets `version`: the
+target stack's own provider decides, so an import cannot pull a second
+provider version into a stack.
 
 ### 6. Target stack and components
 
@@ -277,14 +303,18 @@ Cloudflare is the first import target.
 
 ## Open questions
 
-1. Negation syntax: `{not: {...}}` as above, or a `negate: true` field on
-   the atom. The first reads better; the second is a smaller schema change.
-2. Should `iac_managed` also count an `external: true` state resource as
-   "known to a stack"? It is read, not managed, but an import would still
-   collide with the program that reads it.
-3. Kubernetes objects: most are deployed by a tool other than Pulumi. Is
-   the check useful there before the Argo CD and Helm exemptions exist, or
-   should `k8s.object` stay out of `iac_link_kind` in the first version?
-4. `pulumi import` can also take a provider version per entry. Leave it
-   out and let the stack's own provider decide, or read the version from
-   the hinted stack's state?
+All four are answered.
+
+1. Answered (2026-12-02): the wrapper `{not: {rel, args}}`. It follows the
+   prefix form of Datalog systems (`not p(X)`, `!p(X)`, Datomic's
+   `(not ...)`), and a loader that does not know it rejects the atom,
+   where an ignored `negate: true` flag would turn the atom positive
+   without an error.
+2. Answered (2026-12-02): no. A resource that stacks only read
+   (`external: true`) and that no stack manages stays unmanaged, with a
+   note that names each stack that reads it; see section 2.
+3. Answered (2026-12-02): Kubernetes objects are out of the first version.
+   `k8s.object` stays out of `iac_link_kind`; see section 2. The owner
+   wants a conservative first version.
+4. Answered (2026-12-02): leave the provider version out of every entry.
+   The target stack's own provider decides; see section 5.
