@@ -1,0 +1,15 @@
+[
+  {
+    "name": "shop-assets",
+    "creation_date": "2025-04-01T00:00:00Z",
+    "location": "enam",
+    "storage_class": "Standard",
+    "jurisdiction": "default"
+  },
+  {
+    "name": "shop-logs",
+    "creation_date": "2025-04-02T00:00:00Z",
+    "location": "weur",
+    "storage_class": "InfrequentAccess"
+  }
+]

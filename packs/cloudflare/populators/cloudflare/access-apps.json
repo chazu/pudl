@@ -1,0 +1,276 @@
+[
+  {
+    "id": "00000000-0000-4000-8000-000000000041",
+    "name": "Shop app",
+    "type": "self_hosted",
+    "domain": "app.example.com",
+    "aud": "FAKE-CF-AUD-TAG",
+    "session_duration": "24h",
+    "auto_redirect_to_identity": false,
+    "app_launcher_visible": true,
+    "allowed_idps": [
+      "00000000-0000-4000-8000-0000000000aa"
+    ],
+    "self_hosted_domains": [
+      "app.example.com"
+    ],
+    "cors_headers": {
+      "allowed_origins": [
+        "https://FAKE-CF-CORS-ORIGIN"
+      ]
+    },
+    "custom_deny_message": "FAKE-CF-DENY-MESSAGE",
+    "logo_url": "https://FAKE-CF-LOGO/logo.png",
+    "tags": [],
+    "policies": [
+      {
+        "id": "00000000-0000-4000-8000-000000000051",
+        "name": "Staff",
+        "decision": "allow",
+        "precedence": 1,
+        "include": [
+          {
+            "email_domain": {
+              "domain": "FAKE-CF-POLICY-DOMAIN"
+            }
+          },
+          {
+            "email": {
+              "email": "FAKE-CF-POLICY-EMAIL"
+            }
+          }
+        ],
+        "exclude": [],
+        "require": [
+          {
+            "group": {
+              "id": "FAKE-CF-POLICY-GROUP"
+            }
+          }
+        ],
+        "created_at": "2025-03-02T00:00:00Z",
+        "updated_at": "2026-01-02T00:00:00Z",
+        "session_duration": "24h"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000052",
+        "name": "CI",
+        "decision": "non_identity",
+        "precedence": 2,
+        "include": [
+          {
+            "service_token": {
+              "token_id": "FAKE-CF-SERVICE-TOKEN-ID"
+            }
+          }
+        ],
+        "exclude": [],
+        "require": [],
+        "created_at": "2025-03-02T00:00:00Z",
+        "updated_at": "2026-01-02T00:00:00Z",
+        "session_duration": "24h"
+      }
+    ],
+    "created_at": "2025-03-02T00:00:00Z",
+    "updated_at": "2026-01-02T00:00:00Z"
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000042",
+    "name": "Admin console",
+    "type": "self_hosted",
+    "domain": "admin.example.com/console",
+    "aud": "FAKE-CF-AUD-TAG",
+    "session_duration": "24h",
+    "auto_redirect_to_identity": false,
+    "app_launcher_visible": true,
+    "allowed_idps": [
+      "00000000-0000-4000-8000-0000000000aa"
+    ],
+    "self_hosted_domains": [
+      "admin.example.com/console"
+    ],
+    "cors_headers": {
+      "allowed_origins": [
+        "https://FAKE-CF-CORS-ORIGIN"
+      ]
+    },
+    "custom_deny_message": "FAKE-CF-DENY-MESSAGE",
+    "logo_url": "https://FAKE-CF-LOGO/logo.png",
+    "tags": [],
+    "policies": [
+      {
+        "id": "00000000-0000-4000-8000-000000000053",
+        "name": "Health check",
+        "decision": "bypass",
+        "precedence": 1,
+        "include": [
+          {
+            "everyone": {}
+          }
+        ],
+        "exclude": [],
+        "require": [],
+        "created_at": "2025-03-02T00:00:00Z",
+        "updated_at": "2026-01-02T00:00:00Z",
+        "session_duration": "24h"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000054",
+        "name": "Everyone but contractors",
+        "decision": "allow",
+        "precedence": 2,
+        "include": [
+          {
+            "everyone": {}
+          }
+        ],
+        "exclude": [
+          {
+            "email_domain": {
+              "domain": "FAKE-CF-POLICY-DOMAIN"
+            }
+          }
+        ],
+        "require": [],
+        "created_at": "2025-03-02T00:00:00Z",
+        "updated_at": "2026-01-02T00:00:00Z",
+        "session_duration": "24h"
+      }
+    ],
+    "created_at": "2025-03-02T00:00:00Z",
+    "updated_at": "2026-01-02T00:00:00Z"
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000043",
+    "name": "Wiki",
+    "type": "self_hosted",
+    "domain": "wiki.example.com",
+    "aud": "FAKE-CF-AUD-TAG",
+    "session_duration": "24h",
+    "auto_redirect_to_identity": false,
+    "app_launcher_visible": true,
+    "allowed_idps": [],
+    "self_hosted_domains": [
+      "wiki.example.com"
+    ],
+    "cors_headers": {
+      "allowed_origins": [
+        "https://FAKE-CF-CORS-ORIGIN"
+      ]
+    },
+    "custom_deny_message": "FAKE-CF-DENY-MESSAGE",
+    "logo_url": "https://FAKE-CF-LOGO/logo.png",
+    "tags": [],
+    "policies": [
+      {
+        "id": "00000000-0000-4000-8000-000000000055",
+        "name": "Open",
+        "decision": "allow",
+        "precedence": 1,
+        "include": [
+          {
+            "everyone": {}
+          }
+        ],
+        "exclude": [],
+        "require": [],
+        "created_at": "2025-03-02T00:00:00Z",
+        "updated_at": "2026-01-02T00:00:00Z",
+        "session_duration": "24h"
+      }
+    ],
+    "created_at": "2025-03-02T00:00:00Z",
+    "updated_at": "2026-01-02T00:00:00Z"
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000044",
+    "name": "Unused",
+    "type": "self_hosted",
+    "domain": "unused.example.com",
+    "aud": "FAKE-CF-AUD-TAG",
+    "session_duration": "24h",
+    "auto_redirect_to_identity": false,
+    "app_launcher_visible": true,
+    "allowed_idps": [
+      "00000000-0000-4000-8000-0000000000aa"
+    ],
+    "self_hosted_domains": [
+      "unused.example.com"
+    ],
+    "cors_headers": {
+      "allowed_origins": [
+        "https://FAKE-CF-CORS-ORIGIN"
+      ]
+    },
+    "custom_deny_message": "FAKE-CF-DENY-MESSAGE",
+    "logo_url": "https://FAKE-CF-LOGO/logo.png",
+    "tags": [],
+    "policies": [],
+    "created_at": "2025-03-02T00:00:00Z",
+    "updated_at": "2026-01-02T00:00:00Z"
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000045",
+    "name": "Ticketing",
+    "type": "saas",
+    "domain": "tickets.example.com",
+    "aud": "FAKE-CF-AUD-TAG",
+    "session_duration": "24h",
+    "auto_redirect_to_identity": false,
+    "app_launcher_visible": true,
+    "allowed_idps": [
+      "00000000-0000-4000-8000-0000000000aa"
+    ],
+    "self_hosted_domains": [
+      "tickets.example.com"
+    ],
+    "cors_headers": {
+      "allowed_origins": [
+        "https://FAKE-CF-CORS-ORIGIN"
+      ]
+    },
+    "custom_deny_message": "FAKE-CF-DENY-MESSAGE",
+    "logo_url": "https://FAKE-CF-LOGO/logo.png",
+    "tags": [],
+    "policies": [
+      {
+        "id": "00000000-0000-4000-8000-000000000056",
+        "name": "Staff",
+        "decision": "allow",
+        "precedence": 1,
+        "include": [
+          {
+            "group": {
+              "id": "FAKE-CF-POLICY-GROUP"
+            }
+          }
+        ],
+        "exclude": [],
+        "require": [],
+        "created_at": "2025-03-02T00:00:00Z",
+        "updated_at": "2026-01-02T00:00:00Z",
+        "session_duration": "24h"
+      }
+    ],
+    "created_at": "2025-03-02T00:00:00Z",
+    "updated_at": "2026-01-02T00:00:00Z",
+    "saas_app": {
+      "auth_type": "oidc",
+      "client_id": "FAKE-CF-SAAS-CLIENT-ID",
+      "client_secret": "FAKE-CF-SAAS-CLIENT-SECRET",
+      "redirect_uris": [
+        "https://FAKE-CF-SAAS-REDIRECT/callback"
+      ],
+      "public_key": "FAKE-CF-SAAS-PUBLIC-KEY"
+    },
+    "scim_config": {
+      "enabled": true,
+      "remote_uri": "https://FAKE-CF-SCIM-URI",
+      "authentication": {
+        "scheme": "httpbasic",
+        "user": "FAKE-CF-SCIM-USER",
+        "password": "FAKE-CF-SCIM-PASSWORD"
+      }
+    }
+  }
+]

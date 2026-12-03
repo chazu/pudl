@@ -1,0 +1,75 @@
+[
+  {
+    "id": "00000000-0000-4000-8000-0000000000e1",
+    "account_tag": "000000000000000000000000000000a1",
+    "name": "shop-prod",
+    "status": "healthy",
+    "tun_type": "cfd_tunnel",
+    "config_src": "cloudflare",
+    "remote_config": true,
+    "created_at": "2025-03-01T00:00:00Z",
+    "conns_active_at": "2026-11-01T00:00:00Z",
+    "conns_inactive_at": null,
+    "deleted_at": null,
+    "connections": [
+      {
+        "id": "00000000-0000-4000-8000-00000000c001",
+        "client_id": "FAKE-CF-CONNECTOR-ID",
+        "client_version": "2026.9.0",
+        "colo_name": "ord01",
+        "is_pending_reconnect": false,
+        "opened_at": "2026-11-01T00:00:00Z",
+        "origin_ip": "FAKE-CF-ORIGIN-IP",
+        "uuid": "FAKE-CF-CONN-UUID"
+      },
+      {
+        "id": "00000000-0000-4000-8000-00000000c002",
+        "client_id": "FAKE-CF-CONNECTOR-ID",
+        "client_version": "2026.9.0",
+        "colo_name": "ord02",
+        "is_pending_reconnect": false,
+        "opened_at": "2026-11-01T00:00:00Z",
+        "origin_ip": "FAKE-CF-ORIGIN-IP",
+        "uuid": "FAKE-CF-CONN-UUID"
+      },
+      {
+        "id": "00000000-0000-4000-8000-00000000c003",
+        "client_id": "FAKE-CF-CONNECTOR-ID",
+        "client_version": "2026.9.0",
+        "colo_name": "ord03",
+        "is_pending_reconnect": false,
+        "opened_at": "2026-11-01T00:00:00Z",
+        "origin_ip": "FAKE-CF-ORIGIN-IP",
+        "uuid": "FAKE-CF-CONN-UUID"
+      },
+      {
+        "id": "00000000-0000-4000-8000-00000000c004",
+        "client_id": "FAKE-CF-CONNECTOR-ID",
+        "client_version": "2026.9.0",
+        "colo_name": "ord04",
+        "is_pending_reconnect": false,
+        "opened_at": "2026-11-01T00:00:00Z",
+        "origin_ip": "FAKE-CF-ORIGIN-IP",
+        "uuid": "FAKE-CF-CONN-UUID"
+      }
+    ],
+    "metadata": {
+      "note": "FAKE-CF-TUNNEL-METADATA"
+    }
+  },
+  {
+    "id": "00000000-0000-4000-8000-0000000000e2",
+    "account_tag": "000000000000000000000000000000a1",
+    "name": "old-lab",
+    "status": "down",
+    "tun_type": "cfd_tunnel",
+    "config_src": "local",
+    "remote_config": false,
+    "created_at": "2024-06-01T00:00:00Z",
+    "conns_active_at": null,
+    "conns_inactive_at": "2026-05-01T00:00:00Z",
+    "deleted_at": null,
+    "connections": [],
+    "metadata": {}
+  }
+]

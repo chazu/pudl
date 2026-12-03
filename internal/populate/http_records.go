@@ -5,14 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"sort"
 
 	"github.com/chazu/pudl/internal/fieldpath"
 	"github.com/chazu/pudl/internal/systemmodel"
 )
-
-// maxPages bounds an enumeration that keeps returning continuation tokens.
-const maxPages = 1000
 
 // enumerate pages through the `each` list and returns its inputs, in order,
 // without duplicates. Any failure fails the populate.
@@ -21,23 +19,9 @@ func (c *httpSource) enumerate(each systemmodel.HTTPEnumeration) ([]string, erro
 	if err != nil {
 		return nil, fmt.Errorf("list: %w", err)
 	}
-	var nextPath fieldpath.Path
-	if each.Page != nil {
-		if nextPath, err = fieldpath.Parse(each.Page.Next); err != nil {
-			return nil, fmt.Errorf("page.next: %w", err)
-		}
-	}
 	items := make([]string, 0)
-	seen, tokens := map[string]bool{}, map[string]bool{}
-	path := each.Get
-	for page := 0; ; page++ {
-		if page == maxPages {
-			return nil, fmt.Errorf("more than %d pages", maxPages)
-		}
-		body, err := c.get(path)
-		if err != nil {
-			return nil, err
-		}
+	seen := map[string]bool{}
+	err = c.pages(each.Get, each.Page, func(body any) ([]any, error) {
 		obj, ok := body.(map[string]any)
 		if !ok {
 			return nil, fmt.Errorf("response is %s, not a JSON object", jsonKind(body))
@@ -59,21 +43,12 @@ func (c *httpSource) enumerate(each systemmodel.HTTPEnumeration) ([]string, erro
 				items = append(items, item)
 			}
 		}
-		if each.Page == nil {
-			return items, nil
-		}
-		token, _ := lookupString(obj, nextPath)
-		if token == "" {
-			return items, nil
-		}
-		if tokens[token] {
-			return nil, errors.New("the continuation token repeats")
-		}
-		tokens[token] = true
-		if path, err = withQuery(each.Get, each.Page.Param, token); err != nil {
-			return nil, err
-		}
+		return listed, nil
+	})
+	if err != nil {
+		return nil, err
 	}
+	return items, nil
 }
 
 // listedItem is one listed element's input: the item mapping's string, or the
@@ -95,21 +70,28 @@ func listedItem(mapping *systemmodel.Transform, element any, index int) (string,
 	return "", fmt.Errorf("element %d is %s, not a string (set item to map it)", index, jsonKind(element))
 }
 
-// observe sends one run's GET and returns its records, transformed and with
-// set applied. A failed request or a bad record is the run's failed input; a
-// record that keeps a rejected key fails the populate.
-func (c *httpSource) observe(run systemmodel.HTTPRun) ([]any, *FailedInput, error) {
-	fail := func(err error) ([]any, *FailedInput, error) {
-		return nil, &FailedInput{ExitStatus: -1, Error: err.Error()}, nil
+// observe sends one run's GET, and its further pages, and returns the
+// records, transformed and with set applied. A failed request or a bad
+// record is the run's failed input; a first response whose status the run
+// declares empty is an empty input; a record that keeps a rejected key fails
+// the populate.
+func (c *httpSource) observe(run systemmodel.HTTPRun) ([]any, *FailedInput, *EmptyInput, error) {
+	fail := func(err error) ([]any, *FailedInput, *EmptyInput, error) {
+		return nil, &FailedInput{ExitStatus: -1, Error: err.Error()}, nil, nil
 	}
-	body, err := c.get(run.Get)
+	var listed []any
+	err := c.pages(run.Get, run.Page, func(body any) ([]any, error) {
+		page, err := runRecords(body, run.Records, run.RecordsOptional)
+		listed = append(listed, page...)
+		return page, err
+	})
 	if errors.Is(err, errHTTPPopulate) {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	if err != nil {
-		return fail(err)
+	var status statusError
+	if errors.As(err, &status) && len(listed) == 0 && slices.Contains(run.EmptyStatus, status.code) {
+		return nil, nil, &EmptyInput{ExitStatus: -1, Pattern: fmt.Sprintf("HTTP %d", status.code), Reason: status.Error()}, nil
 	}
-	listed, err := runRecords(body, run.Records, run.RecordsOptional)
 	if err != nil {
 		return fail(err)
 	}
@@ -136,12 +118,12 @@ func (c *httpSource) observe(run systemmodel.HTTPRun) ([]any, *FailedInput, erro
 				}
 			}
 			if key, found := rejectedKey(obj, c.spec.RejectKeys); found {
-				return nil, nil, fmt.Errorf("record %d still has rejected key %q after the transform; nothing is ingested", i, key)
+				return nil, nil, nil, fmt.Errorf("record %d still has rejected key %q after the transform; nothing is ingested", i, key)
 			}
 			records = append(records, obj)
 		}
 	}
-	return records, nil, nil
+	return records, nil, nil, nil
 }
 
 // runRecords selects a response's records: the array at path, or without a

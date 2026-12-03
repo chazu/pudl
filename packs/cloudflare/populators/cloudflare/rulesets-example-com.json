@@ -1,0 +1,138 @@
+[
+  {
+    "success": true,
+    "errors": [],
+    "messages": [],
+    "result": {
+      "id": "0000000000000000000000000000f001",
+      "name": "default",
+      "description": "",
+      "kind": "zone",
+      "phase": "http_request_firewall_custom",
+      "version": "7",
+      "last_updated": "2026-09-01T00:00:00Z",
+      "rules": [
+        {
+          "id": "0000000000000000000000000000b001",
+          "action": "block",
+          "enabled": true,
+          "expression": "(http.request.headers[\"x-origin-auth\"][0] ne \"FAKE-CF-HEADER-SECRET\")",
+          "version": "3",
+          "last_updated": "2026-09-01T00:00:00Z",
+          "ref": "0000000000000000000000000000b001",
+          "description": "Block requests without the origin header",
+          "action_parameters": {
+            "response": {
+              "status_code": 403,
+              "content": "FAKE-CF-BLOCK-BODY",
+              "content_type": "text/plain"
+            }
+          }
+        },
+        {
+          "id": "0000000000000000000000000000b002",
+          "action": "managed_challenge",
+          "enabled": false,
+          "expression": "(http.host eq \"example.com\")",
+          "version": "3",
+          "last_updated": "2026-09-01T00:00:00Z",
+          "ref": "0000000000000000000000000000b002",
+          "description": "Challenge the admin path"
+        },
+        {
+          "id": "0000000000000000000000000000b003",
+          "action": "skip",
+          "enabled": true,
+          "expression": "(http.host eq \"example.com\")",
+          "version": "3",
+          "last_updated": "2026-09-01T00:00:00Z",
+          "ref": "0000000000000000000000000000b003",
+          "description": "Skip the WAF for the health check",
+          "action_parameters": {
+            "ruleset": "current",
+            "phases": [
+              "http_ratelimit"
+            ]
+          },
+          "logging": {
+            "enabled": true
+          }
+        }
+      ]
+    }
+  },
+  {
+    "success": true,
+    "errors": [],
+    "messages": [],
+    "result": {
+      "id": "0000000000000000000000000000f002",
+      "name": "default",
+      "description": "",
+      "kind": "zone",
+      "phase": "http_ratelimit",
+      "version": "7",
+      "last_updated": "2026-09-01T00:00:00Z",
+      "rules": [
+        {
+          "id": "0000000000000000000000000000b004",
+          "action": "block",
+          "enabled": true,
+          "expression": "(http.host eq \"example.com\")",
+          "version": "3",
+          "last_updated": "2026-09-01T00:00:00Z",
+          "ref": "0000000000000000000000000000b004",
+          "description": "Limit logins",
+          "ratelimit": {
+            "characteristics": [
+              "ip.src",
+              "cf.colo.id"
+            ],
+            "period": 60,
+            "requests_per_period": 20,
+            "mitigation_timeout": 600,
+            "counting_expression": "(http.request.uri.path eq \"/FAKE-CF-COUNTING-PATH\")"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "success": true,
+    "errors": [],
+    "messages": [],
+    "result": {
+      "id": "0000000000000000000000000000f003",
+      "name": "default",
+      "description": "",
+      "kind": "zone",
+      "phase": "http_request_firewall_managed",
+      "version": "7",
+      "last_updated": "2026-09-01T00:00:00Z",
+      "rules": [
+        {
+          "id": "0000000000000000000000000000b005",
+          "action": "execute",
+          "enabled": true,
+          "expression": "(http.host eq \"example.com\")",
+          "version": "3",
+          "last_updated": "2026-09-01T00:00:00Z",
+          "ref": "0000000000000000000000000000b005",
+          "description": "Cloudflare Managed Ruleset",
+          "action_parameters": {
+            "id": "efb7b8c949ac4650a09736fc376e9aee",
+            "version": "latest",
+            "overrides": {
+              "rules": [
+                {
+                  "id": "FAKE-CF-OVERRIDE-RULE",
+                  "action": "log"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+]

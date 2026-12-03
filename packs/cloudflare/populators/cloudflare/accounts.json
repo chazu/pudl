@@ -1,0 +1,19 @@
+[
+  {
+    "id": "000000000000000000000000000000a1",
+    "name": "Example Org",
+    "type": "standard",
+    "created_on": "2024-01-10T09:00:00Z",
+    "settings": {
+      "enforce_twofactor": false,
+      "abuse_contact_email": "FAKE-CF-ABUSE-EMAIL"
+    },
+    "legacy_flags": {
+      "enterprise_zone_quota": {
+        "maximum": 0,
+        "current": 0,
+        "available": 0
+      }
+    }
+  }
+]

@@ -25,7 +25,9 @@ var errHTTPPopulate = errors.New("http populate")
 //
 // A run whose request fails (a transport error, a non-2xx status, a body
 // that is not JSON, a record the transform rejects) is a failed input, and
-// the other runs go on; with FailFast it fails the populate. A missing token,
+// the other runs go on; with FailFast it fails the populate. A run whose
+// first response has a status of its empty_status is an empty input: no
+// records, not failed. A missing token,
 // a guard that does not pass, a failed enumeration, a record that keeps a
 // rejected key, the byte budget and the context ending fail the populate.
 func runHTTP(ctx context.Context, p systemmodel.Populate, req Request) (Result, error) {
@@ -67,9 +69,17 @@ func runHTTP(ctx context.Context, p systemmodel.Populate, req Request) (Result, 
 	}
 	res.Runs = len(runs)
 	for i, run := range runs {
-		records, failure, err := c.observe(run)
+		records, failure, empty, err := c.observe(run)
 		if err != nil {
 			return Result{}, fmt.Errorf("populate run %d (GET %s): %w", i, run.Get, err)
+		}
+		if empty != nil {
+			empty.Run, empty.Request = i, "GET "+run.Get
+			if items != nil {
+				empty.Item = items[i/len(h.Runs)]
+			}
+			res.Empty = append(res.Empty, *empty)
+			continue
 		}
 		if failure != nil {
 			failure.Run, failure.Request = i, "GET "+run.Get

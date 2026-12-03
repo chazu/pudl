@@ -6,26 +6,33 @@ import (
 )
 
 // EmptyInput is a run that exited non-zero with stderr matching one of the
-// populate's empty_when patterns: a definite answer that the input has no
-// resources (for example an API that is disabled), not missing evidence. It
-// is observed with zero records and leaves the observation complete.
+// populate's empty_when patterns, or an HTTP run whose response status is in
+// its empty_status: a definite answer that the input has no resources (for
+// example an API that is disabled), not missing evidence. It is observed
+// with zero records and leaves the observation complete.
 type EmptyInput struct {
 	// Run is the run's index after enumeration.
 	Run int `json:"run"`
 	// Item is the enumerated input the run was for; empty without `each`.
-	Item       string   `json:"item,omitempty"`
-	Argv       []string `json:"argv"`
-	ExitStatus int      `json:"exit_status"`
-	// Pattern is the empty_when pattern that matched.
+	Item string   `json:"item,omitempty"`
+	Argv []string `json:"argv"`
+	// Request is an HTTP run's request ("GET /path"); empty for commands.
+	Request    string `json:"request,omitempty"`
+	ExitStatus int    `json:"exit_status"`
+	// Pattern is the empty_when pattern that matched, or "HTTP <status>".
 	Pattern string `json:"pattern"`
-	// Reason is the stderr line the pattern matched in.
+	// Reason is the stderr line the pattern matched in, or the status line.
 	Reason string `json:"reason"`
 }
 
-// Label names the input for a person: its enumerated item, else its argv.
+// Label names the input for a person: its enumerated item, else its argv or
+// request.
 func (e EmptyInput) Label() string {
 	if e.Item != "" {
 		return e.Item
+	}
+	if e.Request != "" {
+		return e.Request
 	}
 	return strings.Join(e.Argv, " ")
 }

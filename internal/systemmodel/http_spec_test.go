@@ -214,3 +214,48 @@ func TestLoadModelRejectsBadNamedGuards(t *testing.T) {
 		})
 	}
 }
+
+const pagedHTTPModel = `
+zones: #SystemModel & {
+	name: "zones"
+	populate: {
+		base: "https://api.example.com"
+		each: {get: "/zones", list: "result", page: {param: "page", total: "result_info.total_pages"},
+			item: {in: _, out: in.id}}
+		runs: [
+			{get: "/zones/{{item}}/records", records: "result", page: {param: "page"}},
+			{get: "/zones/{{item}}/buckets", records: "result.buckets", page: {next: "result_info.cursor", param: "cursor"}},
+			{get: "/zones/{{item}}/ruleset", empty_status: [404]},
+		]
+	}
+}
+`
+
+// A page counts page numbers (param, with or without total) or follows a
+// token (next); a run may page and may declare the statuses that mean empty.
+func TestLoadModelReadsHTTPPagesAndEmptyStatus(t *testing.T) {
+	m, err := loadModel([]byte(pagedHTTPModel), "zones")
+	require.NoError(t, err)
+	h := m.Populate.HTTP
+	assert.Equal(t, &HTTPPage{Param: "page", Total: "result_info.total_pages"}, h.Each.Page)
+	assert.True(t, h.Each.Page.Numbered())
+	assert.Equal(t, &HTTPPage{Param: "page"}, h.Runs[0].Page)
+	assert.Equal(t, &HTTPPage{Next: "result_info.cursor", Param: "cursor"}, h.Runs[1].Page)
+	assert.False(t, h.Runs[1].Page.Numbered())
+	assert.Equal(t, []int{404}, h.Runs[2].EmptyStatus)
+
+	run := h.Runs[2].ForItem("z1")
+	assert.Equal(t, []int{404}, run.EmptyStatus, "an enumerated run keeps its empty statuses")
+	assert.Equal(t, h.Runs[0].Page, h.Runs[0].ForItem("z1").Page)
+
+	for name, populate := range map[string]string{
+		"next and total":       `page: {next: "n", param: "p", total: "t"}`,
+		"no param":             `page: {total: "t"}`,
+		"page without records": `page: {param: "p"}`,
+		"a success status":     `records: "r", empty_status: [200]`,
+	} {
+		src := `m: #SystemModel & {name: "m", populate: {base: "https://api.example.com", runs: [{get: "/x", ` + populate + `}]}}`
+		_, err := loadModel([]byte(src), "m")
+		assert.Error(t, err, name)
+	}
+}

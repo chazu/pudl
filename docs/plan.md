@@ -4,6 +4,18 @@ Living document tracking what is built and what comes next.
 
 ## What's Built
 
+### Cloudflare pack; paged #HTTPObserve runs (2026-12-02)
+
+`pudl pack install cloudflare`: accounts, zones, DNS records, zone
+settings, WAF and rate-limit rulesets, tunnels, Access applications and R2
+buckets, read with GET requests behind a token guard; allow-list
+transforms; nine posture checks; edges from DNS records to tunnels and to
+external GCP forwarding rules; fixture collectors. `#HTTPObserve` now
+counts numbered pages (`page: {param, total?}`), pages a run's records,
+and reads a declared status as an empty input (`empty_status`). The types
+are drafts and are not yet checked against a live account. See
+`implog/2026_12_02_cloudflare_pack.md`. Closes `pudl-vs88`.
+
 ### Kubernetes pack: Node conditions skip the secret scan (2026-11-17)
 
 `k8s.#Node` lists `status.conditions[*].type` and `.reason` in
