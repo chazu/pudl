@@ -4,6 +4,19 @@ Living document tracking what is built and what comes next.
 
 ## What's Built
 
+### Pulumi pack: import into existing components (2026-12-02)
+
+The export `pulumi-import-into-components` writes the same entries as
+`pulumi-import`, and it sets `parent` and a `nameTable` entry for each
+resource with exactly one `iac_component_hint(resource_id,
+component_urn, stack)`. The hint is the component that is the direct
+parent of a managed child in the same container. A resource with no
+hint or with several hints stays flat, and the summary lists it. Core
+gained two generic features: an export declaration takes `with:
+{<name>: "<relation>"}`, and the files of one exports directory are one
+CUE package. pudl generates no program code. Not done: a live run. See
+`implog/2026_12_02_pulumi_import_component_hints.md` (`pudl-19oc.6`).
+
 ### Pulumi pack: import map and the `pulumi-import` export (2026-12-02)
 
 `pudl export rows pulumi-import [stack=<name>] --out FILE` writes a
