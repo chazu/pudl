@@ -21,7 +21,7 @@ exports: "addresses": {
 			hosts: [for r in in {name: strings.ToUpper(r.host), ip: r.ip}]
 			count: len(in)
 		}
-		summary: ["\(len(in)) host(s)", "Next: review the file"]
+		summary: ["\(len(in)) host(s)", "Next: review {out}"]
 	}
 	format: "json"
 }
@@ -63,7 +63,9 @@ func TestExportRowsGolden(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, string(want), string(got))
 	assert.Contains(t, r.Stdout, "Wrote 3 row(s) of host_address to ")
-	assert.Contains(t, r.Stdout, "3 host(s)\nNext: review the file\n")
+	// {out} in a summary line is the written path.
+	assert.Regexp(t, `3 host\(s\)\nNext: review \S+addresses\.json\n`, r.Stdout)
+	assert.NotContains(t, r.Stdout, "{out}")
 
 	info, err := os.Stat(out)
 	require.NoError(t, err)

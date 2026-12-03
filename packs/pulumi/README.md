@@ -21,6 +21,8 @@ Installed files, under `.pudl/`:
 | `schema/pudl/rules/pulumi_pack.cue` | `pulumi_managed` and `pulumi_ancestor` |
 | `schema/pudl/rules/pulumi_iac.cue` | IaC coverage: `iac_managed`, `iac_unmanaged` and the relations they read |
 | `schema/models/pulumi_iac.cue` | The `iac-unmanaged` check, off by default |
+| `schema/pudl/rules/pulumi_import.cue` | `iac_stack_hint` and `pulumi_import_row`, the rows of the import file |
+| `schema/pudl/exports/pulumi_import.cue` | The `pulumi-import` export and `_pulumiImport`, the import map |
 | `populators/pulumi/*.json` | Fixtures: guard responses, a stack list in two pages, update histories, states |
 
 ## The live collectors
@@ -264,6 +266,87 @@ The checks read the latest known facts of every collector. Stale Pulumi
 data makes a managed resource read as unmanaged, so collect both sides
 before you trust a finding. Without a pack that has `iac_exempt` rules, a
 query of `iac_unmanaged` warns that `iac_exempt` has no rule.
+
+## Import file: bring unmanaged resources under a stack
+
+`pulumi import --file` reads a JSON file of `{type, name, id}` entries and
+adopts each resource into a stack. The `pulumi-import` export writes that
+file from the unmanaged resources. pudl writes the file and runs nothing.
+
+```bash
+pudl check <live collectors> pulumi-stacks pulumi-resources
+pudl export rows pulumi-import stack=<org>/<project>/<stack> --out ~/imports/network.json
+```
+
+1. Collect both sides first. The export refuses to run when the newest
+   `pulumi.#Resource` snapshot is more than one day older than the newest
+   snapshot of any other schema, or when there is none. Stale state makes
+   a managed resource read as unmanaged. `--allow-stale` turns the refusal
+   into a warning.
+2. Choose the rows with constraints, as in `pudl query`: `stack=<name>` for
+   the resources with that stack hint, `stack=` for the resources with no
+   hint, `schema=gcp.#Network` for one type.
+3. `--out` must be outside the workspace and outside any git work tree.
+4. Read the summary. Run `pulumi preview` on the target stack and make
+   sure it is clean. Then run the `pulumi import --file` line that the
+   summary prints.
+
+The file holds a type, a name and an import ID for each resource, and
+nothing else:
+
+- No property values.
+- No `parent` and no `provider`: each entry is flat, at the stack root. If
+  the stack builds its resources inside components, move the generated code
+  into the component by hand.
+- Never a `version`, so the target stack's own provider decides.
+- Names are unique in the file. Resources that share a name get a number
+  each (`app_1`, `app_2`).
+
+### The import map
+
+`_pulumiImport` has one `{in, out}` shape per live schema that can link. It
+is the reverse of the `live.name` table above.
+
+| Schema | Pulumi type | Import ID | Name |
+| --- | --- | --- | --- |
+| `gcp.#Network` | `gcp:compute/network:Network` | The key as is | Last segment |
+| `gcp.#Subnetwork` | `gcp:compute/subnetwork:Subnetwork` | The key as is | Last segment |
+| `gcp.#Address` | `gcp:compute/address:Address`, or `globalAddress:GlobalAddress` for a `/global/` key | The key as is | Last segment |
+| `gcp.#ForwardingRule` | `gcp:compute/forwardingRule:ForwardingRule`, or `globalForwardingRule:GlobalForwardingRule` for a `/global/` key | The key as is | Last segment |
+| `gcp.#Router` | `gcp:compute/router:Router` | The key as is | Last segment |
+| `gcp.#ServiceAccount` | `gcp:serviceaccount/account:Account` | The key as is | The account ID: the email up to `@` |
+| `gcp.#GKECluster` | `gcp:container/cluster:Cluster` | The key, with `zones/Z` rewritten to `locations/Z` | Last segment |
+| `gcp.#Bucket` | `gcp:storage/bucket:Bucket` | The bucket name: the key without `b/` | The bucket name |
+
+A name keeps letters and digits. Every other run of characters becomes one
+dash. A schema with no entry can link but cannot be imported: the summary
+lists its rows under "No import mapping", and they are not in the file.
+`cmd/pulumi_pack_import_test.go` holds the map equal to the link table, and
+checks a rendered file against the documented `pulumi import --file`
+format. The import IDs follow the provider's documented formats. No run
+against a real stack has checked them yet.
+
+### Stack hints and the summary
+
+pudl cannot decide which stack must own a resource. It proposes one:
+
+| Relation | Arguments |
+| --- | --- |
+| `iac_stack_hint` (rule) | `resource_id`, `stack`, `via`: the stack that manages the resource's container. `via` is the graph edge type (`in_network`, `in_subnet`). A resource has zero, one or several hints |
+| `iac_container` (rules in other packs) | `resource_id`, `container`, `via`: the GCP pack resolves its `in_network` and `in_subnet` edges to the network or subnet record |
+| `pulumi_import_row` (rules) | `resource_id`, `schema`, `kind`, `key`, `stack`, `via`, `read_by`: one `iac_unmanaged` row for each hint and each stack that reads the resource. `stack` and `via` are `""` with no hint. `read_by` is `""` when no stack reads the resource |
+
+The summary prints:
+
+- The count of resources per Pulumi type.
+- The resources under each stack hint, and the resources with no hint.
+- Each stack that reads a resource with a get function. Before an import
+  into that stack, change the get call into a normal declaration.
+- The rows with no import mapping.
+- The `pulumi preview` reminder and the `pulumi import --file` line.
+
+Without a pack that has `iac_container` rules, a query warns that
+`iac_container` has no rule, and no resource has a hint.
 
 ## Fixtures
 

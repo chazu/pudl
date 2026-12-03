@@ -7,12 +7,14 @@
 //		query:  "<relation>"
 //		shape:  {in: _, out: {...}, summary?: [...string]}
 //		format: "json"
+//		freshness?: {schemas: [...], max_lag?: "24h"}
 //	}
 //
 // shape is the same `{in, out}` mechanism as a run's transform, but in is the
 // list of all rows and out is the whole document. The optional summary is a
-// list of lines for the command to print. The package runs no query and
-// writes no file. It has no database access.
+// list of lines for the command to print. The optional freshness is a guard
+// against stale data (freshness.go). The package runs no query and writes no
+// file. It has no database access.
 package rowexport
 
 import (
@@ -39,7 +41,9 @@ type Export struct {
 	Query  string // the relation to query
 	Format string
 	Source string // the file that declares it
-	shape  *systemmodel.Transform
+	// Freshness is nil when the export declares no guard.
+	Freshness *Freshness
+	shape     *systemmodel.Transform
 }
 
 // Load reads the exports declared in the .cue files of each directory. A
@@ -120,7 +124,7 @@ func loadFile(ctx *cue.Context, path string) ([]Export, error) {
 }
 
 // decode checks one declaration: query, shape and format are all required,
-// and no other field is accepted.
+// freshness is optional, and no other field is accepted.
 func decode(name string, v cue.Value) (Export, error) {
 	e := Export{Name: name}
 	iter, err := v.Fields(cue.Optional(true))
@@ -129,9 +133,9 @@ func decode(name string, v cue.Value) (Export, error) {
 	}
 	for iter.Next() {
 		switch label := iter.Selector().Unquoted(); label {
-		case "query", "shape", "format":
+		case "query", "shape", "format", "freshness":
 		default:
-			return e, fmt.Errorf("unknown field %q (allowed: query, shape, format)", label)
+			return e, fmt.Errorf("unknown field %q (allowed: query, shape, format, freshness)", label)
 		}
 	}
 	if e.Query, err = requiredString(v, "query"); err != nil {
@@ -149,6 +153,9 @@ func decode(name string, v cue.Value) (Export, error) {
 	}
 	if e.shape, err = systemmodel.NewTransform(shape); err != nil {
 		return e, fmt.Errorf("shape: %w", err)
+	}
+	if e.Freshness, err = decodeFreshness(v.LookupPath(cue.ParsePath("freshness"))); err != nil {
+		return e, fmt.Errorf("freshness: %w", err)
 	}
 	return e, nil
 }

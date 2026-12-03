@@ -435,15 +435,40 @@ pudl export rows addresses zone=internal --out ~/exports/addresses.json
 ```
 
 - `query`, `shape` and `format` are required. `format` is `"json"`.
+  `freshness` is optional (see below).
 - `shape` is an `{in, out}` shape, as a run's `transform` is. `in` is the
   list of all rows, sorted. `out` is the whole document: a concrete object
   or list. Name each field you want in `out`, so the shape is an allow list.
+- `{out}` in a summary line becomes the path of the written file.
 - Constraints filter the rows, with the same syntax as `pudl query`.
 - `--out` is required. The command refuses a path inside the workspace or
   inside any git work tree, because the file names live resources.
 - The command scans the document for likely secrets before the write. If it
   finds one, it prints the path and the kind, and writes nothing.
 - The file is created with mode `0600`. The command runs no other command.
+
+An export whose rows are wrong when one collector is older than the others
+declares a freshness guard:
+
+```cue
+exports: "unbacked-hosts": {
+	query:     "host_without_backup"
+	shape:     {in: _, out: {hosts: [for r in in {r.host}]}}
+	format:    "json"
+	freshness: {schemas: ["backup.#Job"], max_lag: "24h"}
+}
+```
+
+- The command compares two times: the newest snapshot that observed one of
+  `schemas`, and the newest snapshot of any other schema.
+- If the first is older than the second by more than `max_lag`, the command
+  refuses to run and writes nothing. `max_lag` is a Go duration. The default
+  is `24h`.
+- If no snapshot of `schemas` exists and another snapshot does, the command
+  refuses too.
+- `--allow-stale` turns the refusal into a warning.
+- The guard reads snapshots only. Records from `pudl import` have no
+  snapshot, so they are on neither side.
 
 ### Numbers
 

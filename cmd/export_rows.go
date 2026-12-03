@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	stderrors "errors"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -15,7 +16,10 @@ import (
 	"github.com/chazu/pudl/internal/secrets"
 )
 
-var exportRowsOut string
+var (
+	exportRowsOut        string
+	exportRowsAllowStale bool
+)
 
 var exportRowsCmd = &cobra.Command{
 	Use:          "rows <export> [field=value ...]",
@@ -36,7 +40,17 @@ name:
 
 The shape gets all rows in one 'in' list and 'out' is the whole document. An
 optional shape.summary (a list of strings) gives lines to print after the
-write. Positional constraints filter the query, as in 'pudl query'.
+write. '{out}' in a summary line becomes the output path. Positional
+constraints filter the query, as in 'pudl query'.
+
+An export can declare a freshness guard:
+
+    freshness: {schemas: ["inventory.#Host"], max_lag: "24h"}
+
+The command then refuses to run when the newest snapshot of those schemas is
+older than the newest snapshot of any other schema by more than max_lag
+(default 24h), or when no snapshot of them exists. --allow-stale turns the
+refusal into a warning.
 
 --out is required. The command refuses a path inside the workspace or inside
 any git work tree, because the file names live resources. It scans the
@@ -53,6 +67,7 @@ Examples:
 func init() {
 	exportCmd.AddCommand(exportRowsCmd)
 	exportRowsCmd.Flags().StringVar(&exportRowsOut, "out", "", "Output file (required; outside the workspace and outside any git work tree)")
+	exportRowsCmd.Flags().BoolVar(&exportRowsAllowStale, "allow-stale", false, "Run when the export's freshness guard finds stale data")
 }
 
 // exportSearchPaths is the export search order: the exports directory beside
@@ -104,7 +119,15 @@ func runExportRows(cmd *cobra.Command, args []string) error {
 		return errors.NewInputError(err.Error())
 	}
 
-	rows, err := exportQueryRows(cmd, configDir, export.Query, constraints)
+	db, err := database.NewCatalogDB(configDir)
+	if err != nil {
+		return fmt.Errorf("failed to open catalog: %w", err)
+	}
+	defer db.Close()
+	if err := checkExportFreshness(db, export); err != nil {
+		return err
+	}
+	rows, err := exportQueryRows(cmd, db, configDir, export.Query, constraints)
 	if err != nil {
 		return err
 	}
@@ -128,11 +151,12 @@ func runExportRows(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
+	// {out} in a summary line is the path of the written file.
+	summary := make([]string, len(doc.Summary))
+	for i, line := range doc.Summary {
+		summary[i] = strings.ReplaceAll(line, "{out}", outPath)
+	}
 	if jsonOutput {
-		summary := doc.Summary
-		if summary == nil {
-			summary = []string{}
-		}
 		return printJSON(map[string]any{
 			"export": export.Name, "query": export.Query, "rows": len(rows),
 			"out": outPath, "summary": summary,
@@ -140,7 +164,7 @@ func runExportRows(cmd *cobra.Command, args []string) error {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Wrote %d row(s) of %s to %s\n", len(rows), export.Query, outPath)
-	for _, line := range doc.Summary {
+	for _, line := range summary {
 		fmt.Fprintln(&b, line)
 	}
 	_, err = fmt.Fprint(outw(), b.String())
@@ -149,12 +173,7 @@ func runExportRows(cmd *cobra.Command, args []string) error {
 
 // exportQueryRows evaluates the export's relation over current facts and
 // returns each row's args.
-func exportQueryRows(cmd *cobra.Command, configDir, relation string, constraints map[string]interface{}) ([]map[string]any, error) {
-	db, err := database.NewCatalogDB(configDir)
-	if err != nil {
-		return nil, fmt.Errorf("failed to open catalog: %w", err)
-	}
-	defer db.Close()
+func exportQueryRows(cmd *cobra.Command, db *database.CatalogDB, configDir, relation string, constraints map[string]interface{}) ([]map[string]any, error) {
 	rules, err := loadQueryRules(configDir)
 	if err != nil {
 		return nil, err
@@ -170,4 +189,32 @@ func exportQueryRows(cmd *cobra.Command, configDir, relation string, constraints
 		rows[i] = t.Args
 	}
 	return rows, nil
+}
+
+// checkExportFreshness runs the export's freshness guard over the catalog's
+// snapshots. Stale data is an error, or a warning with --allow-stale.
+func checkExportFreshness(db *database.CatalogDB, export rowexport.Export) error {
+	if export.Freshness == nil {
+		return nil
+	}
+	snapshots, err := db.ListObserveSnapshots("", 0)
+	if err != nil {
+		return err
+	}
+	observations := make([]rowexport.Observation, len(snapshots))
+	for i, s := range snapshots {
+		observations[i] = rowexport.Observation{Model: s.Model, Schemas: s.Schemas, At: s.CreatedAt}
+	}
+	err = export.Freshness.Check(observations)
+	var stale *rowexport.StaleError
+	if !stderrors.As(err, &stale) {
+		return err
+	}
+	if exportRowsAllowStale {
+		fmt.Fprintf(errw(), "⚠️  Stale data: %s (--allow-stale)\n", stale.Reason)
+		return nil
+	}
+	return errors.NewInputError(
+		fmt.Sprintf("Export %s was not written: %s", export.Name, stale.Reason),
+		"Run the collectors of both sides again, or pass --allow-stale")
 }

@@ -1,0 +1,64 @@
+{
+  "resources": [
+    {
+      "type": "gcp:storage/bucket:Bucket",
+      "name": "example-assets-v2",
+      "id": "example_assets.v2"
+    },
+    {
+      "type": "gcp:compute/globalAddress:GlobalAddress",
+      "name": "web-lb-ip",
+      "id": "projects/example-project/global/addresses/web-lb-ip"
+    },
+    {
+      "type": "gcp:compute/globalForwardingRule:GlobalForwardingRule",
+      "name": "web-http",
+      "id": "projects/example-project/global/forwardingRules/web-http"
+    },
+    {
+      "type": "gcp:compute/network:Network",
+      "name": "shared",
+      "id": "projects/example-project/global/networks/shared"
+    },
+    {
+      "type": "gcp:container/cluster:Cluster",
+      "name": "web",
+      "id": "projects/example-project/locations/us-central1/clusters/web"
+    },
+    {
+      "type": "gcp:compute/address:Address",
+      "name": "spare-ip",
+      "id": "projects/example-project/regions/us-central1/addresses/spare-ip"
+    },
+    {
+      "type": "gcp:compute/forwardingRule:ForwardingRule",
+      "name": "internal-api",
+      "id": "projects/example-project/regions/us-central1/forwardingRules/internal-api"
+    },
+    {
+      "type": "gcp:compute/subnetwork:Subnetwork",
+      "name": "app_1",
+      "id": "projects/example-project/regions/us-central1/subnetworks/app"
+    },
+    {
+      "type": "gcp:compute/router:Router",
+      "name": "dev-nat",
+      "id": "projects/example-project/regions/us-east1/routers/dev-nat"
+    },
+    {
+      "type": "gcp:compute/subnetwork:Subnetwork",
+      "name": "app_2",
+      "id": "projects/example-project/regions/us-east1/subnetworks/app"
+    },
+    {
+      "type": "gcp:serviceaccount/account:Account",
+      "name": "orders-api",
+      "id": "projects/example-project/serviceAccounts/orders-api@example-project.iam.gserviceaccount.com"
+    },
+    {
+      "type": "gcp:container/cluster:Cluster",
+      "name": "batch",
+      "id": "projects/example-project/locations/us-central1-a/clusters/batch"
+    }
+  ]
+}
