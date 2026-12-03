@@ -18,6 +18,7 @@ Installed files, under `.pudl/`:
 | `schema/gcp/owners.cue` | Ownership: the project-to-team table the types share |
 | `schema/gcp/policies.cue` | Best-practice policies |
 | `schema/pudl/rules/gcp_pack.cue` | Datalog rules for the checks |
+| `schema/pudl/rules/gcp_iac.cue` | `iac_exempt` rules: resources that stay outside IaC on purpose |
 | `schema/models/gcp_pack.cue` | Collectors, and the optional live settings |
 | `schema/models/gcp_assets.cue`, `gcp_iam.cue`, `gcp_images.cue`, `gcp_hierarchy.cue`, `gcp_project_settings.cue`, `gcp_loadbalancing.cue`, `gcp_dns_records.cue`, `gcp_datastores.cue`, `gcp_sql_backups.cue`, `gcp_deploy.cue` | Cloud Asset Inventory sources and the shape each type is stored in |
 | `schema/models/gcp_pack_checks.cue` | The four check families |
@@ -505,6 +506,33 @@ another way, such as a future Kubernetes pack reading kubectl:
 
 Linked records are one node in `pudl ui`; see
 [schema authoring](../../docs/schema-authoring.md#same_resource).
+
+### Resources outside IaC on purpose
+
+The Pulumi pack's `iac_unmanaged` relation lists live resources that no
+stack manages. It skips each resource that an `iac_exempt(resource_id,
+reason)` rule covers. This pack supplies the GCP rules
+(`schema/pudl/rules/gcp_iac.cue`):
+
+| `reason` | Resources |
+| --- | --- |
+| `gcp-default-network` | The network named `default`, and each subnet named `default` in it |
+| `gcp-default-service-account` | The Compute Engine (`<number>-compute@developer.gserviceaccount.com`) and App Engine (`<project>@appspot.gserviceaccount.com`) default accounts (fact `gcp_service_account_default`) |
+| `gke-managed-cluster` | A forwarding rule or address with a name that GKE's controllers give (`k8s-fw-...`, `k8s2-fr-...`, or `a` and 32 hex digits; fact `gcp_gke_made`), in a project that holds a cluster a stack manages |
+
+The name of a GKE-made resource does not say which cluster made it. One
+managed cluster therefore exempts the GKE-made resources of its whole
+project. For a local decision, add a workspace rule with the same head:
+
+```cue
+iac_exempt_sandbox: {
+	head: {rel: "iac_exempt", args: {resource_id: "$R", reason: "sandbox-project"}}
+	body: [{rel: "gcp_network", args: {resource_id: "$R", project: "my-sandbox"}}]
+}
+```
+
+Without the Pulumi pack, a query of `iac_exempt` warns that `iac_managed`
+has no rule. The other rules still work.
 
 ## Impact: what depends on this network
 

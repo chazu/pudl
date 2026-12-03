@@ -107,11 +107,25 @@ export interface HiddenSchema {
   reason: 'no-identity' | 'internal' | string;
 }
 
+/**
+ * Resources by IaC state. managed, unmanaged and unknown are the three
+ * states; exempt resources are outside IaC on purpose. The four add up to
+ * Coverage.resources.
+ */
+export interface IaCCoverage {
+  managed: number;
+  unmanaged: number;
+  unknown: number;
+  exempt: number;
+}
+
 export interface Coverage {
   entries: number;
   resources: number;
   hidden?: HiddenSchema[];
   edgeRules: number;
+  /** Present when an installed pack derives iac_unmanaged. */
+  iac?: IaCCoverage;
 }
 
 export interface GraphMeta {
