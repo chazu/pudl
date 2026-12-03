@@ -4,6 +4,22 @@ Living document tracking what is built and what comes next.
 
 ## What's Built
 
+### Pulumi pack: import as new component instances (2026-12-02)
+
+The export `pulumi-import-new-components` places unmanaged resources
+under a new instance of a component that a stack already uses. The
+relation `pulumi_component_shape(shape, stack, type, child_type, suffix,
+instances, confidence)` comes from collected stack state only. A child
+name pattern is `<component name><suffix>`. A full match with a shape
+that two or more instances share gives one `component: true` entry and
+its children. Low-confidence matches, partial matches, competing
+matches and names that fit no child go to summary lists, and the export
+never guesses. `remote: true` is never set. The Pulumi collectors must
+run again before any instance has a pattern, because the pattern needs
+the new `nameSuffix` field. pudl generates no program code. Not done: a
+live run. See `implog/2026_12_02_pulumi_import_new_components.md`
+(`pudl-19oc.8`).
+
 ### Pulumi pack: import into existing components (2026-12-02)
 
 The export `pulumi-import-into-components` writes the same entries as
