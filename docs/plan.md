@@ -4,6 +4,31 @@ Living document tracking what is built and what comes next.
 
 ## What's Built
 
+### IaC coverage: `iac_*` relations and the `iac-unmanaged` check (2026-12-02)
+
+The Pulumi pack derives `iac_link_kind`, `iac_linkable`, `iac_managed`,
+`iac_read_by` and `iac_unmanaged`. A resource is managed, unmanaged or
+unknown. A type with no link key is unknown. A resource that stacks only
+read stays unmanaged, with a note from `iac_unmanaged_read_by`. The GCP
+pack adds `iac_exempt` rules for provider defaults and for resources
+that a managed cluster makes. The checks-only model
+`pulumi-iac-coverage` is off until the workspace sets
+`_pulumiIaCUnmanagedCheck: true`. `pudl ui` coverage shows the counts.
+See `implog/2026_12_02_iac_unmanaged.md`. Step 2 of the import plan
+design (`pudl-19oc.2`).
+
+### Named exports over query rows: `pudl export rows` (2026-12-02)
+
+A pack or workspace declares `exports: <name>: {query, shape: {in, out},
+format}` in `schema/pudl/exports/`. `pudl export rows <name> --out FILE`
+evaluates the query, passes all rows to the shape as one `in` list, and
+writes `out` as the document. The command refuses an `--out` path inside
+the workspace or any git work tree, and it refuses to write a document
+in which the secret scan finds something. It runs no other command. See
+[Export rows as one document](datalog.md) and
+`implog/2026_12_02_named_row_exports.md`. Step 3 of the import plan
+design (`pudl-19oc.3`).
+
 ### Datalog: stratified negation (2026-12-02)
 
 A rule body takes `{not: {rel, args}}`, which holds when no row matches.
