@@ -1,6 +1,8 @@
 package models
 
 import (
+	"strings"
+
 	sm "pudl.schemas/pudl/systemmodel@v0"
 )
 
@@ -155,6 +157,18 @@ _cloudflareRulesetPhases: ["http_request_firewall_custom", "http_ratelimit", "ht
 	}
 }
 
+// An account that never enabled a product answers 403, as does a token
+// without the permission. Only the first is "nothing here": these checks
+// read the error the API names it with. Any other 403 is a failed input.
+_cloudflareAccessNotEnabled: {
+	in: _
+	ok: len([for e in *in.errors | [] if strings.HasPrefix(*e.message | "", "access.api.error.not_enabled") {e}]) > 0
+}
+_cloudflareR2NotEnabled: {
+	in: _
+	ok: len([for e in *in.errors | [] if (*e.code | 0) == 10042 {e}]) > 0
+}
+
 #CloudflareAccessApps: sm.#SystemModel & {
 	name: "cloudflare-access-apps"
 	observation: {scope: "cloudflare/account/{{item}}/access-apps", complete: true}
@@ -165,6 +179,8 @@ _cloudflareRulesetPhases: ["http_request_firewall_custom", "http_ratelimit", "ht
 			get:     "/client/v4/accounts/{{item}}/access/apps?per_page=1000"
 			records: "result"
 			page: {param: "page", total: "result_info.total_pages"}
+			empty_status: [403]
+			empty_check: _cloudflareAccessNotEnabled
 			set: account_id: "{{item}}"
 			transform: _cloudflareAccessAppTransform
 		}]
@@ -181,6 +197,8 @@ _cloudflareRulesetPhases: ["http_request_firewall_custom", "http_ratelimit", "ht
 			get:     "/client/v4/accounts/{{item}}/r2/buckets?per_page=1000"
 			records: "result.buckets"
 			page: {next: "result_info.cursor", param: "cursor"}
+			empty_status: [403]
+			empty_check: _cloudflareR2NotEnabled
 			set: account_id: "{{item}}"
 			transform: _cloudflareR2BucketTransform
 		}]

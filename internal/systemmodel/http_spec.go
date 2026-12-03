@@ -70,8 +70,12 @@ type HTTPRun struct {
 	Page *HTTPPage `json:"page,omitempty"`
 	// EmptyStatus lists the response statuses that mean "nothing here"
 	// (404 for a resource that was never created): an empty input.
-	EmptyStatus []int          `json:"empty_status,omitempty"`
-	Set         map[string]any `json:"set,omitempty"`
+	EmptyStatus []int `json:"empty_status,omitempty"`
+	// EmptyCheck narrows EmptyStatus: the response body must also pass it
+	// (an error code that says the product is not enabled, not a missing
+	// permission). Read from the CUE value; it is not recorded.
+	EmptyCheck *Predicate     `json:"-"`
+	Set        map[string]any `json:"set,omitempty"`
 	// Transform is read from the CUE value; it is not recorded.
 	Transform *Transform `json:"-"`
 }
@@ -80,7 +84,7 @@ type HTTPRun struct {
 // in get and in set's string values. The receiver is not modified.
 func (r HTTPRun) ForItem(item string) HTTPRun {
 	out := HTTPRun{Get: strings.ReplaceAll(r.Get, ItemPlaceholder, item), Records: r.Records, RecordsOptional: r.RecordsOptional,
-		Page: r.Page, EmptyStatus: r.EmptyStatus, Transform: r.Transform}
+		Page: r.Page, EmptyStatus: r.EmptyStatus, EmptyCheck: r.EmptyCheck, Transform: r.Transform}
 	if r.Set != nil {
 		out.Set, _ = substituteItem(r.Set, item).(map[string]any)
 	}
@@ -150,6 +154,13 @@ func decodeHTTP(inst cue.Value, p *Populate) error {
 	}
 	runs := v.LookupPath(cue.ParsePath("runs"))
 	for i := range h.Runs {
+		if c := runs.LookupPath(cue.MakePath(cue.Index(i), cue.Str("empty_check"))); c.Exists() {
+			pred, err := NewPredicate(c)
+			if err != nil {
+				return fmt.Errorf("populate.runs[%d].empty_check: %w", i, err)
+			}
+			h.Runs[i].EmptyCheck = pred
+		}
 		t := runs.LookupPath(cue.MakePath(cue.Index(i), cue.Str("transform")))
 		if !t.Exists() {
 			continue
@@ -200,6 +211,9 @@ func (h *HTTPObserve) validate() error {
 			return fmt.Errorf("run %d does not use %s, so `each` would repeat it identically", i, ItemPlaceholder)
 		case h.Each == nil && uses:
 			return fmt.Errorf("run %d uses %s but the populate declares no `each`", i, ItemPlaceholder)
+		}
+		if run.EmptyCheck != nil && len(run.EmptyStatus) == 0 {
+			return fmt.Errorf("run %d has empty_check but no empty_status for it to narrow", i)
 		}
 		if run.Page != nil && run.Records == "" {
 			return fmt.Errorf("run %d has page but no records path to read from each page", i)

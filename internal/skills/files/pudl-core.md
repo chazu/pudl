@@ -120,7 +120,8 @@ import sm "pudl.schemas/pudl/systemmodel@v0"
   or a run with `records`) reads a list over several responses: `{next,
   param}` follows a continuation token; `{param, total?}` counts pages from
   1 until one lists nothing or the page count at `total`. A run's
-  `empty_status: [404]` makes that status an empty input, not a failed one.
+  `empty_status: [404]` makes that status an empty input, not a failed one;
+  `empty_check: {in: _, ok: ...}` also requires the error body to pass.
   `reject_keys: [...]` fails the populate, ingesting nothing, if a kept
   record still has such a key. A non-2xx response is a failed input without
   its body; so is a missing `records` path, unless the run sets

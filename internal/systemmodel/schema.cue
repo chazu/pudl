@@ -280,6 +280,14 @@ package systemmodel
 	// as 404 for a resource that was never created: the run is an empty
 	// input (no records, the observation stays complete), not a failed one.
 	empty_status?: [...int & >=400 & <=599]
+	// empty_check narrows empty_status when the status alone is ambiguous
+	// (403 for "product not enabled" and for "permission missing"): in is
+	// the response body, and the run is an empty input only if ok is true.
+	// The body is read in memory for this check and never stored or shown.
+	//
+	//	empty_status: [403]
+	//	empty_check: {in: _, ok: list.Contains([for e in in.errors {e.code}], 10042)}
+	empty_check?: {in: _, ok?: bool}
 	set?: {...}
 	transform?: {in: _, out?: _}
 }

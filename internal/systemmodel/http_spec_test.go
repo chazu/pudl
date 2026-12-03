@@ -244,15 +244,24 @@ func TestLoadModelReadsHTTPPagesAndEmptyStatus(t *testing.T) {
 	assert.False(t, h.Runs[1].Page.Numbered())
 	assert.Equal(t, []int{404}, h.Runs[2].EmptyStatus)
 
+	checked, err := loadModel([]byte(`m: #SystemModel & {name: "m", populate: {base: "https://api.example.com",
+		runs: [{get: "/x", empty_status: [403], empty_check: {in: _, ok: in.code == 7}}]}}`), "m")
+	require.NoError(t, err)
+	ok, _ := checked.Populate.HTTP.Runs[0].EmptyCheck.Eval(map[string]any{"code": 7})
+	assert.True(t, ok)
+	ok, _ = checked.Populate.HTTP.Runs[0].EmptyCheck.Eval(map[string]any{"code": 8})
+	assert.False(t, ok)
+
 	run := h.Runs[2].ForItem("z1")
 	assert.Equal(t, []int{404}, run.EmptyStatus, "an enumerated run keeps its empty statuses")
 	assert.Equal(t, h.Runs[0].Page, h.Runs[0].ForItem("z1").Page)
 
 	for name, populate := range map[string]string{
-		"next and total":       `page: {next: "n", param: "p", total: "t"}`,
-		"no param":             `page: {total: "t"}`,
-		"page without records": `page: {param: "p"}`,
-		"a success status":     `records: "r", empty_status: [200]`,
+		"next and total":           `page: {next: "n", param: "p", total: "t"}`,
+		"no param":                 `page: {total: "t"}`,
+		"page without records":     `page: {param: "p"}`,
+		"a success status":         `records: "r", empty_status: [200]`,
+		"a check without a status": `empty_check: {in: _, ok: true}`,
 	} {
 		src := `m: #SystemModel & {name: "m", populate: {base: "https://api.example.com", runs: [{get: "/x", ` + populate + `}]}}`
 		_, err := loadModel([]byte(src), "m")

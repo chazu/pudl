@@ -58,14 +58,23 @@ and `cloudflare-fixture-posture-checks` (nine checks).
   from a CNAME to its tunnel and from an A record to the external GCP
   forwarding rule with that address.
 
-## Not verified live
+## First live run (2026-12-02)
 
-No Cloudflare token was available. Paths, page parameters and field names
-come from Cloudflare's published OpenAPI schema; the live collectors are
-tested against a fake API that serves the fixtures in pages
-(`TestCloudflarePackLive`). The first live run must confirm the response
-shapes, the token permission names in the README, and the statuses of an
-account without R2 or Zero Trust.
+The collectors ran against a live account. Two changes came from it:
+
+- `runs[].empty_check: {in: _, ok}` narrows `empty_status`: the run is an
+  empty input only if the error response's body passes the check. The body
+  is decoded in memory (at most 64 KiB), never stored and never in a
+  message. Go: `systemmodel.HTTPRun.EmptyCheck` (a `*Predicate`). An
+  account that never enabled Access or R2 answers 403, as a token without
+  the permission does; `cloudflare-access-apps` and `cloudflare-r2-buckets`
+  read the error (message prefix `access.api.error.not_enabled`, code
+  10042) to tell them apart.
+- `gcp_address` (GCP pack) gains `ip` and `type`, and an A record has a
+  `routes_to` edge to the reserved external GCP address with its IP.
+
+One live run does not exercise every type, field and page, so the types
+stay drafts. The token permission names in the README are unconfirmed.
 
 ## Not done
 

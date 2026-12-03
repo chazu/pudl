@@ -224,6 +224,10 @@ _gcpComputePathRewrite: [{match: "^https://www\\.googleapis\\.com/compute/v1/(pr
 			name:      "name"
 			self_link: "selfLink"
 			status:    "status"
+			// The address itself, and EXTERNAL or INTERNAL (GCP's default
+			// is EXTERNAL). Other packs join a DNS record's content on ip.
+			ip:   "address"
+			type: {path: "addressType", default: "EXTERNAL"}
 		}
 		// What uses the address (an instance, forwarding rule or Cloud NAT
 		// router), in path form.

@@ -89,7 +89,7 @@ func (c *httpSource) observe(run systemmodel.HTTPRun) ([]any, *FailedInput, *Emp
 		return nil, nil, nil, err
 	}
 	var status statusError
-	if errors.As(err, &status) && len(listed) == 0 && slices.Contains(run.EmptyStatus, status.code) {
+	if errors.As(err, &status) && len(listed) == 0 && slices.Contains(run.EmptyStatus, status.code) && emptyBody(run.EmptyCheck, status.body) {
 		return nil, nil, &EmptyInput{ExitStatus: -1, Pattern: fmt.Sprintf("HTTP %d", status.code), Reason: status.Error()}, nil
 	}
 	if err != nil {
@@ -124,6 +124,16 @@ func (c *httpSource) observe(run systemmodel.HTTPRun) ([]any, *FailedInput, *Emp
 		}
 	}
 	return records, nil, nil, nil
+}
+
+// emptyBody reports whether an error response's body passes the run's
+// empty_check; without a check every body does.
+func emptyBody(check *systemmodel.Predicate, body any) bool {
+	if check == nil {
+		return true
+	}
+	ok, _ := check.Eval(body)
+	return ok
 }
 
 // runRecords selects a response's records: the array at path, or without a

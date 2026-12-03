@@ -36,10 +36,9 @@ Installed files, under `.pudl/`:
 | `schema/pudl/rules/cloudflare_posture.cue` | The posture relations |
 | `populators/cloudflare/*.json` | Fixtures: API objects of one account and two zones |
 
-The types are drafts. The request paths, the page parameters and the field
-names come from Cloudflare's published API schema. They are not yet
-checked against a live account: review each type against your own data,
-then set `review: {status: "validated", ...}`.
+The types are drafts. The collectors ran against a live account once, which
+does not exercise every type, field and page. Review each type against
+your own data, then set `review: {status: "validated", ...}`.
 
 ## The live collectors
 
@@ -83,7 +82,8 @@ permissions and no others, for the accounts and zones to collect:
 
 Export the token as `PUDL_CLOUDFLARE_TOKEN` in the shell that runs pudl. A
 collector whose permission the token lacks fails with `HTTP 403`; the
-others run.
+others run. The permission names above are not yet confirmed against
+the dashboard.
 
 ### 2. Run it
 
@@ -158,15 +158,16 @@ Notes:
   tunnel's public hostname.
 - A ruleset phase that the zone never configured has no entry point: the
   API answers 404, the run is an empty input, and there is no record.
+- An account that never enabled Access or R2 answers 403 with an error
+  that says so: an empty input (`empty_check` reads the error). A 403 for
+  a permission the token lacks is a failed input.
 
 ## Limits
 
 - **Tunnel routes are not collected.** A tunnel's public hostnames show as
   DNS records; the origin service of each route does not.
 - **R2**: the API lists the buckets of the default jurisdiction only, and
-  the pack does not read whether a bucket has a public domain. An account
-  that never enabled R2 is a failed input.
-- **Access**: an account without Zero Trust is a failed input.
+  the pack does not read whether a bucket has a public domain.
 - **Rulesets**: three zone phases (`http_request_firewall_custom`,
   `http_ratelimit`, `http_request_firewall_managed`). Account-level
   rulesets, and the deprecated firewall rules and rate limits, are not
@@ -226,7 +227,7 @@ fixture collectors.
 | `applies_to` | ruleset | zone |
 | `applies_to` | Access application | the DNS record of its hostname |
 | `routes_to` | CNAME record to a tunnel | tunnel |
-| `routes_to` | A record | the external GCP forwarding rule with that address (GCP pack) |
+| `routes_to` | A record | the reserved external GCP address with that IP, and the external GCP forwarding rule with it (GCP pack) |
 
 A zone and its settings record are one node (`same_resource` kind
 `cloudflare.zone`). An edge needs both records, so run the collectors of

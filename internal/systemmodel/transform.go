@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"cuelang.org/go/cue"
 	cuejson "cuelang.org/go/encoding/json"
@@ -168,22 +169,23 @@ func decodeObject(res cue.Value) (map[string]any, error) {
 }
 
 // validateConcrete requires the model to be concrete everywhere except where
-// in is a placeholder: run transforms (any `transform` of an element of a
-// `runs` list), an HTTP guard's `check` and an HTTP enumeration's `item`.
+// in is a placeholder: run transforms and empty checks (any `transform` or
+// `empty_check` of an element of a `runs` list), an HTTP guard's `check`
+// and an HTTP enumeration's `item`.
 // Those are still checked for errors.
 func validateConcrete(v cue.Value) error {
 	if err := v.Validate(cue.Concrete(false)); err != nil {
 		return err
 	}
-	return concreteExceptTransforms(v, "")
+	return concreteExceptTransforms(v)
 }
 
 // inPlaceholderField names, per parent label, the child whose in is a
 // placeholder: an HTTP populate's guard check and enumeration item.
-var inPlaceholderField = map[string]string{"guard": "check", "each": "item"}
+var inPlaceholderField = map[string][]string{"guard": {"check"}, "each": {"item"}}
 
-// concreteExceptTransforms checks v, skipping its field named skip.
-func concreteExceptTransforms(v cue.Value, skip string) error {
+// concreteExceptTransforms checks v, skipping its fields named in skip.
+func concreteExceptTransforms(v cue.Value, skip ...string) error {
 	switch v.IncompleteKind() {
 	case cue.StructKind:
 		iter, err := v.Fields()
@@ -192,7 +194,7 @@ func concreteExceptTransforms(v cue.Value, skip string) error {
 		}
 		for iter.Next() {
 			label, child := iter.Selector().String(), iter.Value()
-			if skip != "" && label == skip {
+			if slices.Contains(skip, label) {
 				continue
 			}
 			if label == "runs" && child.IncompleteKind() == cue.ListKind {
@@ -201,13 +203,13 @@ func concreteExceptTransforms(v cue.Value, skip string) error {
 					return err
 				}
 				for list.Next() {
-					if err := concreteExceptTransforms(list.Value(), "transform"); err != nil {
+					if err := concreteExceptTransforms(list.Value(), "transform", "empty_check"); err != nil {
 						return err
 					}
 				}
 				continue
 			}
-			if err := concreteExceptTransforms(child, inPlaceholderField[label]); err != nil {
+			if err := concreteExceptTransforms(child, inPlaceholderField[label]...); err != nil {
 				return err
 			}
 		}
@@ -218,7 +220,7 @@ func concreteExceptTransforms(v cue.Value, skip string) error {
 			return err
 		}
 		for list.Next() {
-			if err := concreteExceptTransforms(list.Value(), ""); err != nil {
+			if err := concreteExceptTransforms(list.Value()); err != nil {
 				return err
 			}
 		}

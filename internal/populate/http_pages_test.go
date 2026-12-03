@@ -104,3 +104,34 @@ func TestHTTPRunEmptyStatus(t *testing.T) {
 	assert.Equal(t, "GET /zones/z1/other", res.Failed[0].Request)
 	assert.Len(t, res.Records, 1)
 }
+
+// empty_check narrows empty_status: the same status is an empty input only
+// when the response body passes the check. A body that fails it, or that is
+// not JSON, is a failed input, and no body is in any message.
+func TestHTTPRunEmptyCheck(t *testing.T) {
+	s := newAPIServer(t, map[string]string{
+		"/a/disabled/buckets": `status:403:{"errors":[{"code":10042,"message":"secret-body: enable the product"}]}`,
+		"/a/denied/buckets":   `status:403:{"errors":[{"code":10000,"message":"secret-body: authentication error"}]}`,
+		"/a/text/buckets":     `status:403:secret-body: forbidden`,
+	})
+	check := cuePredicate(t, `{in: _, ok: len([for e in in.errors if e.code == 10042 {e}]) > 0}`)
+	run := func(account string) Result {
+		p := httpPopulate(s, systemmodel.HTTPObserve{Runs: []systemmodel.HTTPRun{
+			{Get: "/a/" + account + "/buckets", Records: "result", EmptyStatus: []int{403}, EmptyCheck: check},
+		}})
+		res, err := Run(context.Background(), p, s.request())
+		require.NoError(t, err)
+		return res
+	}
+	res := run("disabled")
+	require.Len(t, res.Empty, 1)
+	assert.Equal(t, "HTTP 403 Forbidden", res.Empty[0].Reason)
+	assert.Empty(t, res.Failed)
+	for _, account := range []string{"denied", "text"} {
+		res := run(account)
+		assert.Empty(t, res.Empty, account)
+		require.Len(t, res.Failed, 1, account)
+		assert.Equal(t, "HTTP 403 Forbidden", res.Failed[0].Error)
+		assert.NotContains(t, recordsJSON(t, res)+res.Failed[0].Err().Error(), "secret-body")
+	}
+}

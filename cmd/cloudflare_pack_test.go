@@ -32,14 +32,15 @@ var cloudflareFixtureCollectors = []string{
 }
 
 // cloudflareWorkspace installs the Cloudflare and GCP packs and runs the
-// Cloudflare fixture collectors and the GCP fixture forwarding rules.
+// Cloudflare fixture collectors and the GCP fixture forwarding rules and
+// addresses.
 func cloudflareWorkspace(t *testing.T) string {
 	t.Helper()
 	pudlDir := cliWorkspace(t)
 	r := runCLI(t, "pack", "install", "cloudflare", "gcp")
 	require.NoError(t, r.Err, r.Stdout+r.Stderr)
 	require.Contains(t, r.Stdout, "Installed cloudflare")
-	r = runCLI(t, append(append([]string{"check"}, cloudflareFixtureCollectors...), "gcp-fixture-forwarding-rules", "--json")...)
+	r = runCLI(t, append(append([]string{"check"}, cloudflareFixtureCollectors...), "gcp-fixture-forwarding-rules", "gcp-fixture-addresses", "--json")...)
 	require.NoError(t, r.Err, r.Stdout+r.Stderr)
 	return pudlDir
 }
@@ -218,6 +219,22 @@ func TestCloudflarePackGraph(t *testing.T) {
 		}
 	}
 	require.NotEmpty(t, toGCP, "an A record routes to the external GCP forwarding rule with its address")
+	addresses := map[string]bool{}
+	for _, args := range queryArgs(t, "gcp_address") {
+		if args["ip"] == "203.0.113.10" {
+			require.Equal(t, "EXTERNAL", args["type"])
+			addresses[args["resource_id"].(string)] = true
+		}
+	}
+	require.Len(t, addresses, 1)
+	var toAddress int
+	for _, args := range argsWhere(queryArgs(t, "graph_edge"), "type", "routes_to") {
+		if addresses[args["target"].(string)] {
+			toAddress++
+			require.Equal(t, "A www.example.com", names[args["source"].(string)])
+		}
+	}
+	require.Equal(t, 1, toAddress, "and to the reserved external GCP address")
 	require.Len(t, routes, 3+len(toGCP), "no other record routes anywhere")
 
 	r := runCLI(t, "graph", "vocab")
@@ -330,6 +347,10 @@ func newCloudflareAPI(t *testing.T, fixtures string) *cloudflareAPI {
 			http.NotFound(w, r)
 			return
 		}
+		if strings.HasPrefix(body, "403:") {
+			w.WriteHeader(http.StatusForbidden)
+			body = strings.TrimPrefix(body, "403:")
+		}
 		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(a.Close)
@@ -421,6 +442,33 @@ func TestCloudflarePackLive(t *testing.T) {
 		res, err = run("cloudflare-r2-buckets")
 		require.NoError(t, err)
 		require.Equal(t, cloudflareFixtureAccount, res.Records[1].(map[string]any)["account_id"], "the bucket of the second page")
+	})
+
+	// An account without the product answers 403 with an error that says
+	// so: an empty input. A 403 for a missing permission is a failed input.
+	t.Run("a product that is not enabled is an empty input", func(t *testing.T) {
+		const acct = "/client/v4/accounts/" + cloudflareFixtureAccount
+		for _, tc := range []struct{ model, path, notEnabled string }{
+			{"cloudflare-access-apps", acct + "/access/apps?page=1&per_page=1000",
+				`{"code": 9999, "message": "access.api.error.not_enabled: Access is not enabled."}`},
+			{"cloudflare-r2-buckets", acct + "/r2/buckets?per_page=1000",
+				`{"code": 10042, "message": "Please enable R2 through the Cloudflare Dashboard."}`},
+		} {
+			original := api.routes[tc.path]
+			api.set(tc.path, `403:{"success": false, "errors": [`+tc.notEnabled+`], "result": null}`)
+			res, err := run(tc.model)
+			require.NoError(t, err, tc.model)
+			require.Len(t, res.Empty, 1, tc.model)
+			require.Empty(t, res.Failed, tc.model)
+			require.Empty(t, res.Records, tc.model)
+
+			api.set(tc.path, `403:{"success": false, "errors": [{"code": 10000, "message": "Authentication error"}], "result": null}`)
+			res, err = run(tc.model)
+			require.NoError(t, err, tc.model)
+			require.Empty(t, res.Empty, tc.model)
+			require.Len(t, res.Failed, 1, tc.model+": a missing permission is not empty")
+			api.set(tc.path, original)
+		}
 	})
 
 	t.Run("a token that is not active is refused", func(t *testing.T) {

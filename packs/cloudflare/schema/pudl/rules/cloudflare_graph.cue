@@ -67,6 +67,17 @@ for s in ["EXTERNAL", "EXTERNAL_MANAGED"] {
 	}
 }
 
+// An A record whose content is a reserved external GCP address (the GCP
+// pack's gcp_address) routes to it. The address's own edges show what
+// uses it.
+cloudflare_graph_dns_record_gcp_address: {
+	head: {rel: "graph_edge", args: {type: "routes_to", source: "$R", target: "$T", basis: "observed"}}
+	body: [
+		{rel: "cloudflare_dns_record", args: {resource_id: "$R", type: "A", content: "$IP"}},
+		{rel: "gcp_address", args: {resource_id: "$T", ip: "$IP", type: "EXTERNAL"}},
+	]
+}
+
 // Graph vocabulary for this pack (facts: rules with no body). in_account,
 // applies_to and routes_to are pudl built-ins.
 graph_provider_cloudflare:     {head: {rel: "graph_provider", args: {provider: "cloudflare", label: "Cloudflare"}}}
