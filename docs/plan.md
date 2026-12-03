@@ -4,6 +4,16 @@ Living document tracking what is built and what comes next.
 
 ## What's Built
 
+### Design: import plan for resources outside IaC (2026-12-02)
+
+A proposed design, not yet accepted: stratified negation in the Datalog
+engine, `iac_*` relations with three coverage states (managed, unmanaged,
+unknown), exemption rules, an import map in the Pulumi pack, and named
+exports over query rows that write a Pulumi bulk import file. pudl writes
+the file and runs nothing. See
+`docs/design/2026-12-02-iac-import-plan.md` and
+`implog/2026_12_02_iac_import_plan_design.md`. Absorbs `pudl-7g8j.7`.
+
 ### Pulumi pack: display info for both types (2026-12-02)
 
 `pulumi.#Stack` and `pulumi.#Resource` declare `graph: display`, so

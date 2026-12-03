@@ -1,0 +1,290 @@
+# Import plan: bring live resources under Pulumi
+
+Status: proposed 2026-12-02. Not yet accepted; no issues filed except
+`pudl-7g8j.7`, which this design absorbs. Builds on
+[shared identity across schemas](2026-11-05-shared-identity-across-schemas.md)
+and the [Pulumi pack](2026-11-06-pulumi-pack.md).
+
+## Problem
+
+pudl collects live resources (GCP, Kubernetes, Cloudflare) and the state of
+the Pulumi stacks that manage some of them. A state resource and its live
+record already group as one resource through `_pudl.same_resource` keys. So
+pudl holds both halves of the question "what runs that no IaC manages?", but
+it cannot answer it, and it cannot help with the next step: bring those
+resources under Pulumi.
+
+Pulumi already has the second half of the mechanism. `pulumi import --file`
+reads a JSON file of `{type, name, id}` entries, adopts each resource into a
+stack's state and generates program code for it. What is missing is the
+file: someone must find each resource, know its Pulumi type token and know
+the ID format that the provider's import accepts.
+
+## Goals
+
+1. A check that lists live resources no stack manages, without false
+   reports for types pudl cannot link yet.
+2. A way to exempt resources that must stay outside IaC.
+3. A command that writes a Pulumi bulk import file for a chosen set of
+   unmanaged resources.
+
+## Non-goals
+
+- pudl does not run `pulumi import`, and does not write to a stack. The
+  Pulumi pack's guard refuses a token with a write scope; that stays.
+- pudl does not generate or edit program code. Pulumi does that.
+- Terraform, or another IaC tool. The relations below are tool-neutral, so
+  a later pack can join them, but only Pulumi is designed here.
+
+## What exists
+
+| Piece | State |
+|---|---|
+| `pulumi_resource`, `pulumi_managed` | Built. `pulumi_managed` holds real resources, not components and not `external` ones. |
+| `same_resource` kind `gcp.resource` | Built for ten GCP types: key is the relative resource name. |
+| `same_resource` kind `k8s.object` | Built: key is the object UID. |
+| Link keys for Cloudflare types | Not built. |
+| Negation in rules | Not built. The engine orders relations in strata for aggregates (`internal/datalog/strata.go`), but a body atom cannot be negated. |
+| Output of query rows through a CUE shape | Not built. `pudl export` writes catalog entries only. |
+
+## Design
+
+### 1. Stratified negation in the Datalog engine
+
+"No stack manages this resource" is the absence of a row. Today the docs
+tell rule authors to project a positive fact instead (`{exists: ...}`,
+`resource_unowned`). That works inside one record. It does not work here:
+the absence is across records and across packs.
+
+Add a negated body atom:
+
+```cue
+body: [
+	{rel: "iac_linkable", args: {resource_id: "$R"}},
+	{not: {rel: "iac_managed", args: {resource_id: "$R"}}},
+]
+```
+
+Rules:
+
+- Every variable in a negated atom must be bound by a positive atom of the
+  same body (safety). The rule check rejects anything else.
+- A relation may not depend on its own negation, directly or through a
+  cycle. The strata pass already finds cycles; it gains this error.
+- The SQL compiler emits `NOT EXISTS (...)` for the atom. The fixpoint
+  evaluator needs no change, because a negated relation is always complete
+  in a lower stratum before its reader runs.
+- Temporal modes apply to the negated atom exactly as to a positive one.
+
+Alternative considered: compute "unmanaged" in Go inside
+`internal/sameresource` and write it as a projected fact, as
+`resource_unowned` does. It needs no engine change, but it puts one tool's
+question into core, and the exemption step below needs negation again.
+Negation is the general answer, and other checks ("workload with no
+network policy", "zone with no WAF ruleset") wait on it too.
+
+### 2. Three coverage states
+
+A type with no link key must not read as unmanaged. The check needs three
+states per live resource:
+
+| State | Meaning |
+|---|---|
+| managed | Its `same_resource` group holds a `pulumi_managed` resource |
+| unmanaged | Its type can link, and no managed resource is in its group |
+| unknown | Its type cannot link yet; pudl makes no claim |
+
+Relations (tool-neutral names; the Pulumi pack supplies the rules):
+
+| Relation | Arguments | Source |
+|---|---|---|
+| `iac_linkable` | `resource_id`, `schema`, `kind`, `key` | Rule: the record has a `same_resource_key` of a kind listed in `iac_link_kind` |
+| `iac_link_kind` | `kind`, `tool` | Facts in the Pulumi pack: `gcp.resource`, `k8s.object` |
+| `iac_managed` | `resource_id`, `tool`, `stack`, `urn` | Rule: `same_resource` joins the record to a `pulumi_managed` resource |
+| `iac_exempt` | `resource_id`, `reason` | Rules in any pack, and in the workspace (section 3) |
+| `iac_unmanaged` | `resource_id`, `schema`, `kind`, `key` | Rule: linkable, not managed, not exempt, and not a Pulumi record itself |
+
+"Linkable" is decided by kind, not by type. A kind is listed only when the
+Pulumi pack derives that key for the state resources of every type that
+carries it on the live side. The pack's `live.name` table is the list for
+`gcp.resource`; a live type whose Pulumi counterpart is missing from the
+table must not declare the key until the table has it. A pack test holds
+the two lists equal.
+
+The check, in the Pulumi pack and off by default until exemptions are
+tuned:
+
+```cue
+{name: "iac-unmanaged", query: "iac_unmanaged", expect: "empty", severity: "warn",
+ message: "No Pulumi stack manages these resources"}
+```
+
+`pudl ui` coverage gains the same three counts. This closes `pudl-7g8j.7`.
+
+### 3. Exemptions
+
+Many resources are unmanaged on purpose. Without exemptions the check is
+noise and nobody reads it.
+
+| Source | Example | Where the rule lives |
+|---|---|---|
+| Provider defaults | A project's default network and default service accounts | The live pack (GCP) |
+| Made by a managed parent | Firewall rules, addresses and node resources that a managed cluster makes | The live pack, by naming convention or label |
+| Deployed by another tool | A Kubernetes object that an Argo CD Application or a Helm release deploys | The Argo CD pack: `deployed_by` gives the row |
+| Local decisions | A project or zone left outside IaC | Workspace rules, or a waiver on the finding |
+
+Each is one rule with head `iac_exempt`. `reason` is a short constant, so a
+report can group by it. Waivers stay the tool for single resources; rules
+are for classes.
+
+### 4. Import map
+
+The Pulumi pack gains one table: for each linkable live schema, the Pulumi
+type token and how to form the import ID and a resource name. It is the
+reverse of the `live.name` table.
+
+```cue
+_pulumiImport: "gcp.#Network": {
+	in:  _ // one iac_unmanaged row, with the record's facts
+	out: {
+		type: "gcp:compute/network:Network"
+		id:   in.key                      // relative resource name, as is
+		name: strings.Replace(in.name, "_", "-", -1)
+	}
+}
+```
+
+For most GCP types the import ID is the link key unchanged. Buckets and
+zonal clusters reverse the rewrite the pack applies today. The entry is a
+CUE `{in, out}` shape, the same mechanism as a run's `transform`, so no
+string logic goes into Go.
+
+A schema with no entry is linkable but not importable. The command lists it
+under "no import mapping" and does not drop it silently.
+
+### 5. `pudl export` for query rows
+
+Core gains a general output path; nothing in it names Pulumi.
+
+A pack or workspace declares a named export:
+
+```cue
+exports: "pulumi-import": {
+	query: "iac_unmanaged"
+	shape: {in: _, out: {resources: [...], nameTable: {...}}} // in: all rows
+	format: "json"
+}
+```
+
+```bash
+pudl export rows pulumi-import schema=gcp.#Network project=<id> --out import.json
+```
+
+- Positional constraints filter the query, as in `pudl query`.
+- `shape` gets every row in one `in` list and returns the whole document,
+  because the import file is one object, not one object per row.
+- `--out` is required and must be outside the workspace and outside any git
+  work tree. The file names live resources, so it is operational data.
+- The command prints a count per type, the rows with no import mapping, and
+  the `pulumi import --file` line to run next. It runs nothing.
+
+The Pulumi pack ships the `pulumi-import` export. Its shape applies
+`_pulumiImport` per row, makes names unique within the file, and leaves
+`parent` and `provider` unset (section 6).
+
+### 6. Target stack and components
+
+pudl cannot decide which stack must own a resource. It can propose one:
+
+- `iac_stack_hint(resource_id, stack, via)`: the stack that manages the
+  resource's container (its project, network, cluster or zone), found
+  through the existing graph edges. `via` names the edge. Zero or several
+  hints are normal.
+- The export groups its summary by hint, and takes `stack=<name>` as a
+  constraint, so a user builds one file per target stack.
+
+Components are the hard limit. A stack built from components expects a new
+resource to be the child of a component, with the URN that the component's
+code gives it. Bulk import generates flat code at the stack root. The
+import file accepts a `parent` and a `nameTable`, but the adopted resource
+keeps its place only if the program later declares it under the same
+parent with the same name. So:
+
+- The first version writes flat entries and says so in its summary.
+- `iac_component_hint(resource_id, component_urn)` is a follow-up: the
+  component whose existing children share the resource's container. The
+  export would then fill `parent` and `nameTable`. The code move into the
+  component stays manual in every case.
+
+### 7. Cloudflare
+
+Cloudflare types need link keys before any of this applies to them.
+
+- New kind `cloudflare.resource`. Key: zone or account ID plus the
+  resource's own ID, which is also what the provider's import ID is built
+  from.
+- The Pulumi pack derives the same key from a state resource's `id` for
+  `cloudflare:*` types and lists the kind in `iac_link_kind`.
+- Import map entries for zones, DNS records, rulesets, tunnels, Access
+  applications and R2 buckets.
+
+The state `id` formats must be read from a real export first, as was done
+for GCP. No guess goes into the table.
+
+## Safety
+
+- Read-only stays read-only: no new credential, no new scope, no request
+  to Pulumi Cloud beyond what the pack makes now.
+- The import file holds names and IDs, never property values. The shape is
+  an allow list like every transform; the secret scan runs over the output
+  before it is written.
+- A wrong "unmanaged" is the main risk: the user imports a resource that a
+  stack already manages, and two stacks then own it. Guards: the unknown
+  state, the pack test that holds the link lists equal, and a line in the
+  summary that tells the user to run `pulumi preview` on the target stack
+  before the import.
+- Stale data is the second risk. The export refuses to run when the Pulumi
+  collectors' latest snapshot is older than the live collectors' by more
+  than a set limit (default one day), with a flag to override.
+
+## Tests
+
+- Engine: negation over the SQL and fixpoint paths; unsafe variables and
+  negative cycles are rejected at load; temporal modes; the differential
+  and oracle suites gain negated rules.
+- Pack: fixture stacks and fixture live records give one resource in each
+  state (managed, unmanaged, exempt, unknown), and the check reports only
+  the unmanaged one.
+- Export: golden file for the fixture import document; name collisions; a
+  row with no mapping; `--out` inside a work tree is refused.
+- One manual run against a scratch stack: `pulumi import --file` accepts
+  the file and `pulumi preview` shows no changes afterwards.
+
+## Delivery
+
+| Step | Work | Size |
+|---|---|---|
+| 1 | Stratified negation: schema, rule check, strata, SQL compiler, docs, tests | about 2 days |
+| 2 | `iac_*` relations, exemption rules for GCP defaults, the check, UI coverage counts (`pudl-7g8j.7`) | about 1 day |
+| 3 | Named exports over query rows: schema, command, `--out` rules, tests | about 1 day |
+| 4 | Import map for the ten linked GCP types, the `pulumi-import` export, stack hints, scratch-stack run | about 1 day |
+| 5 | Cloudflare link kind, state `id` formats, import map entries | about 1 day |
+| 6 | Component hints (`parent`, `nameTable`) | about 1 day, after first use shows the need |
+
+Step 2 is useful alone: it gives the list of what is outside IaC. Steps 3
+and 4 turn that list into a file. Step 5 can move ahead of step 4 if
+Cloudflare is the first import target.
+
+## Open questions
+
+1. Negation syntax: `{not: {...}}` as above, or a `negate: true` field on
+   the atom. The first reads better; the second is a smaller schema change.
+2. Should `iac_managed` also count an `external: true` state resource as
+   "known to a stack"? It is read, not managed, but an import would still
+   collide with the program that reads it.
+3. Kubernetes objects: most are deployed by a tool other than Pulumi. Is
+   the check useful there before the Argo CD and Helm exemptions exist, or
+   should `k8s.object` stay out of `iac_link_kind` in the first version?
+4. `pulumi import` can also take a provider version per entry. Leave it
+   out and let the stack's own provider decide, or read the version from
+   the hinted stack's state?
