@@ -66,7 +66,7 @@ func TestPulumiPackLinksToGCP(t *testing.T) {
 		require.NoError(t, json.Unmarshal(raw, &rec))
 		entryByURN[rec.URN] = e.ID
 	}
-	require.Len(t, entryByURN, 21)
+	require.Len(t, entryByURN, 27)
 
 	for urn, schema := range pulumiLinkedGCP {
 		shown := showSameResource(t, entryByURN[urn])
@@ -88,7 +88,7 @@ func TestPulumiPackLinksToGCP(t *testing.T) {
 			hidden[h.Schema] = h.Entries
 		}
 	}
-	require.Equal(t, map[string]int{"pulumi.#Resource": 13, "pulumi.#Stack": 2}, hidden)
+	require.Equal(t, map[string]int{"pulumi.#Resource": 19, "pulumi.#Stack": 2}, hidden)
 	var network, deployment *graphexport.Resource
 	for i, res := range g.Resources {
 		require.NotContains(t, []string{"pulumi.#Resource", "pulumi.#Stack"}, res.Schema, "a Pulumi record is never a node of its own")

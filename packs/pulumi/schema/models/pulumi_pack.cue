@@ -171,6 +171,8 @@ _pulumiResourceTransform: {
 	let gcpName = (_pulumiGCPName & {type: in.type, id: *in.id | ""}).out
 	// urn:pulumi:<stack>::<project>::<type chain>::<name>
 	let urnParts = strings.SplitN(in.urn, "::", 4)
+	let parentParts = strings.SplitN(*in.parent | "", "::", 4)
+	let parentName = [if len(parentParts) == 4 {parentParts[3]}, ""][0]
 	out: {
 		urn:      in.urn
 		type:     in.type
@@ -182,6 +184,12 @@ _pulumiResourceTransform: {
 		if (in.id & string) != _|_ {id: in.id}
 		if (in.protect & bool) != _|_ {protect: in.protect}
 		if (in.parent & string) != _|_ {parent: in.parent}
+		// The name after the parent's name: "-subnet" for east-subnet under
+		// east. No value for a name that does not start with the parent's
+		// name, or that is equal to it.
+		if parentName != "" && strings.HasPrefix(urnParts[3], parentName) && len(urnParts[3]) > len(parentName) {
+			nameSuffix: strings.TrimPrefix(urnParts[3], parentName)
+		}
 		if (in.dependencies & [...string]) != _|_ {dependencies: in.dependencies}
 		if (in.created & string) != _|_ {created: in.created}
 		if (in.modified & string) != _|_ {modified: in.modified}
