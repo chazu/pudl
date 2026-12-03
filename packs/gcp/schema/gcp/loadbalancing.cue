@@ -25,6 +25,14 @@ _gcpHeaderValues: {
 	out: "\(_prefix)headerAction.requestHeadersToAdd[*].headerValue"
 }
 
+// gcp_gke_made: a fact only for a forwarding rule or address whose name is
+// one that GKE's controllers give: k8s-fw-..., k8s2-fr-... (Ingress) or "a"
+// and 32 hex digits (a LoadBalancer Service). Read by iac_exempt.
+_gcpGKEMadeArgs: {
+	project: "project"
+	name: {path: "name", rewrite: [{match: "^(k8s2?-[a-z]+-.+|a[0-9a-f]{32})$", replace: "$1"}]}
+}
+
 _gcpLBGraph: _gcpComputeGraph & {region: {path: "region", last_segment: true}}
 
 #ForwardingRule: {
@@ -53,6 +61,7 @@ _gcpLBGraph: _gcpComputeGraph & {region: {path: "region", last_segment: true}}
 		facts: gcp_forwarding_rule_target: args: target: (_gcpPath & {_p: "target"}).out
 		facts: gcp_forwarding_rule_backend: args: backend: (_gcpPath & {_p: "backendService"}).out
 		facts: gcp_forwarding_rule_network: args: network: (_gcpPath & {_p: "network"}).out
+		facts: gcp_gke_made: args: _gcpGKEMadeArgs
 	}
 	kind:     "compute#forwardingRule" @pudl(match)
 	project:  _gcpProjectID

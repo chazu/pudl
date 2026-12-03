@@ -91,6 +91,9 @@ type Coverage struct {
 	Hidden []HiddenSchema `json:"hidden,omitempty"`
 	// EdgeRules counts loaded graph_edge rules; zero means no relationships.
 	EdgeRules int `json:"edgeRules"`
+	// IaC counts the resources by IaC state. Absent when no loaded rule
+	// derives iac_unmanaged.
+	IaC *IaCCoverage `json:"iac,omitempty"`
 }
 
 // HiddenSchema is one schema's entries that the graph does not show.

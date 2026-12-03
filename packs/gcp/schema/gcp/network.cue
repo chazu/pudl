@@ -232,6 +232,7 @@ _gcpComputePathRewrite: [{match: "^https://www\\.googleapis\\.com/compute/v1/(pr
 		// What uses the address (an instance, forwarding rule or Cloud NAT
 		// router), in path form.
 		facts: gcp_address_user: args: user: {path: "users[*]", trim_prefix: _gcpComputeAPI}
+		facts: gcp_gke_made: args: _gcpGKEMadeArgs
 	}
 	kind:         "compute#address" @pudl(match)
 	project:      _gcpProjectID

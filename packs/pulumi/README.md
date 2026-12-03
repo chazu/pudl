@@ -19,6 +19,8 @@ Installed files, under `.pudl/`:
 | `schema/models/pulumi_pack.cue` | Settings, the transforms, the live and fixture collectors |
 | `schema/models/pulumi_guard.cue` | The token guard and its read-scope allow list |
 | `schema/pudl/rules/pulumi_pack.cue` | `pulumi_managed` and `pulumi_ancestor` |
+| `schema/pudl/rules/pulumi_iac.cue` | IaC coverage: `iac_managed`, `iac_unmanaged` and the relations they read |
+| `schema/models/pulumi_iac.cue` | The `iac-unmanaged` check, off by default |
 | `populators/pulumi/*.json` | Fixtures: guard responses, a stack list in two pages, update histories, states |
 
 ## The live collectors
@@ -193,6 +195,75 @@ A root resource has no `parent` argument. Rules that join on `parent` match
 ```bash
 pudl query pulumi_ancestor urn=<urn>
 ```
+
+## IaC coverage: what no stack manages
+
+Each live record is in one of three states:
+
+| State | Meaning |
+| --- | --- |
+| managed | Its `same_resource` group holds a `pulumi_managed` resource |
+| unmanaged | Its kind can link, and no managed resource is in its group |
+| unknown | Its kind cannot link yet. pudl makes no claim, and the record is in none of the relations below |
+
+"Can link" is decided by the `same_resource` kind. Only `gcp.resource` is
+listed, so the ten Pulumi types in the table above and their GCP pack
+schemas can be managed or unmanaged. Every other record is unknown,
+Kubernetes objects included. `cmd/pulumi_pack_iac_links_test.go` holds the
+two lists equal: a GCP schema must not declare the key before
+`_pulumiGCPName` has its Pulumi type.
+
+| Relation | Arguments |
+| --- | --- |
+| `iac_link_kind` (fact) | `kind`, `tool`: `gcp.resource`, `pulumi` |
+| `iac_linkable` (rule) | `resource_id`, `schema`, `kind`, `key`: a record with a key of a listed kind, state resources included |
+| `iac_managed` (rule) | `resource_id`, `tool`, `stack`, `urn`: a live record and the `pulumi_managed` resource with the same key |
+| `iac_read_by` (rule) | `resource_id`, `tool`, `stack`, `urn`: a live record and a state resource with `external: true` that has the same key |
+| `iac_exempt` (rules in other packs) | `resource_id`, `reason`: outside IaC on purpose. The GCP pack has rules for provider defaults and for resources a managed cluster makes. Add workspace rules for local decisions |
+| `iac_unmanaged` (rule) | `resource_id`, `schema`, `kind`, `key`: linkable, not managed, not exempt, and not a state resource |
+| `iac_unmanaged_read_by` (rule) | `resource_id`, `tool`, `stack`, `urn`: the `iac_read_by` rows of unmanaged records |
+
+A resource that stacks only read with a get function is not managed. If no
+other stack manages it, it is unmanaged, and `iac_unmanaged_read_by` names
+each stack that reads it. An import into such a stack also needs a code
+change: the get call must become a normal declaration.
+
+```bash
+pudl query iac_unmanaged schema=gcp.#Network
+pudl query iac_exempt reason=gcp-default-network
+```
+
+`pudl ui` shows the counts under coverage: managed, unmanaged, unknown,
+and exempt when there are any (`meta.coverage.iac` in `pudl graph export`).
+The counts are per graph node, so they add up to the resources shown.
+
+### The check
+
+The check is off by default, because it reports too much until the
+exemption rules fit your resources. To turn it on, add this to the file
+that holds `_pulumiOrg`:
+
+```cue
+_pulumiIaCUnmanagedCheck: true
+```
+
+Then run the live collectors, the Pulumi collectors and the check:
+
+```bash
+pudl check pulumi-iac-coverage
+```
+
+`pulumi-iac-coverage` is a checks-only model with two checks:
+
+| Check | Severity | Finding |
+| --- | --- | --- |
+| `iac-unmanaged` | warn | Each row of `iac_unmanaged` |
+| `iac-unmanaged-read-by` | info | Each row of `iac_unmanaged_read_by`: the stacks that read an unmanaged resource |
+
+The checks read the latest known facts of every collector. Stale Pulumi
+data makes a managed resource read as unmanaged, so collect both sides
+before you trust a finding. Without a pack that has `iac_exempt` rules, a
+query of `iac_unmanaged` warns that `iac_exempt` has no rule.
 
 ## Fixtures
 

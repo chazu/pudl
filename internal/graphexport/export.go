@@ -100,6 +100,7 @@ func Build(ctx context.Context, in Input) (*Graph, error) {
 	}
 	applyDetails(g.Resources, details, index, warn)
 	g.Meta.Coverage = coverage(in, len(g.Resources), memberOnlyHidden, warn)
+	g.Meta.Coverage.IaC = iacCoverage(ctx, in, g.Resources, scope, warn)
 	g.Vocabulary = Vocabulary(in.Schemas, in.Metadata, in.Rules)
 	g.Vocabulary.NoteMissingDisplay(resourceTypes(g.Resources))
 	g.Resources = append(g.Resources, index.externalResources()...)

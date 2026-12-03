@@ -25,6 +25,12 @@ package gcp
 			email:    "email"
 			disabled: {path: "disabled", default: false}
 		}
+		// A fact only for the Compute Engine and App Engine default
+		// accounts, which GCP makes with the project (iac_exempt).
+		facts: gcp_service_account_default: args: email: {path: "email", rewrite: [{
+			match:   "^([0-9]+-compute@developer\\.gserviceaccount\\.com|[^@]+@appspot\\.gserviceaccount\\.com)$"
+			replace: "$1"
+		}]}
 	}
 	project:      _gcpProjectID
 	name:         =~"^projects/[^/]+/serviceAccounts/" @pudl(match)

@@ -40,6 +40,17 @@ export function CoveragePanel({ coverage }: { coverage: Coverage }) {
           </ul>
         )}
       </details>
+      {coverage.iac && (
+        <div
+          className="iac-coverage"
+          title="Managed: an IaC stack manages the resource. Unmanaged: the resource can link to IaC state and no stack manages it (pudl query iac_unmanaged). Unknown: the type cannot link to IaC state yet, so pudl makes no claim."
+        >
+          IaC: {coverage.iac.managed} managed ·{' '}
+          <span className={coverage.iac.unmanaged > 0 ? 'warn' : undefined}>{coverage.iac.unmanaged} unmanaged</span> ·{' '}
+          {coverage.iac.unknown} unknown
+          {coverage.iac.exempt > 0 && <span className="muted"> · {coverage.iac.exempt} exempt</span>}
+        </div>
+      )}
     </section>
   );
 }
