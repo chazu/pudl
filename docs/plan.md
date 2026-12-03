@@ -4,6 +4,17 @@ Living document tracking what is built and what comes next.
 
 ## What's Built
 
+### Spike: components in a Pulumi bulk import file (2026-12-02)
+
+A scratch-stack run confirmed that `pulumi import --file` accepts a child
+under an existing component (`parent` plus `nameTable`) and a new
+component instance (`component: true`), and that a matching program then
+gives an empty preview. A child name that the code does not give imports
+but is replaced on the next preview. `remote: true` is not confirmed with
+a real provider component. Results are in section 6 of
+`docs/design/2026-12-02-iac-import-plan.md` and in
+`implog/2026_12_02_import_component_spike.md` (`pudl-19oc.7`).
+
 ### IaC coverage: `iac_*` relations and the `iac-unmanaged` check (2026-12-02)
 
 The Pulumi pack derives `iac_link_kind`, `iac_linkable`, `iac_managed`,

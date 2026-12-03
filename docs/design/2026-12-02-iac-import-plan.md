@@ -242,6 +242,34 @@ parent with the same name. So:
   export would then fill `parent` and `nameTable`. The code move into the
   component stays manual in every case.
 
+#### Spike result: components in the import file (2026-12-02, `pudl-19oc.7`)
+
+Run on a scratch stack with a local file backend, Pulumi v3.268.0, a
+Node.js program, one local component type and the `random` provider.
+pudl generates no program code in any case. The import ran with
+`--generate-code=false`.
+
+| Case | Import file | Result |
+|---|---|---|
+| Child under an existing component | `nameTable: {<name>: <component URN>}`, and the entry sets `parent: <name>` | Imported. The URN carries the parent type: `...::<component type>$<child type>::<child name>`. After a hand edit that adds the child to the component, `pulumi preview` shows no changes. |
+| New component instance | One entry `{type, name, component: true}` with no `id`. Children set `parent` to its `name`. No `nameTable` entry is needed. | Imported. State holds the component (`custom: false`) and the children under it. After a hand edit that adds the component call, `pulumi preview` shows no changes. |
+| Child name that the component code does not give | As above, with another child name | Imported, but `pulumi preview` shows one create and one delete. The name must match the code. |
+| `remote: true` on the component entry | As the new instance case, plus `remote: true` | The engine loads the provider plugin of the type's package. The import failed because the scratch package has no plugin. Not confirmed end to end with a real provider component. |
+
+What this fixes for the follow-up work:
+
+- The component hint (`pudl-19oc.6`) needs only `parent` and a
+  `nameTable` entry with the component's URN from state.
+- A new component instance (`pudl-19oc.8`) needs `component: true` and
+  child names that fit the component's name pattern. A name that does
+  not fit must go to the mismatch list, because the import succeeds and
+  the next preview then replaces the resource.
+- The component record in state is the same shape for a local and a
+  provider component (a type, a URN, `custom: false`). `remote: true`
+  adds a plugin lookup at import time. The export sets it only for a
+  component whose type comes from a provider package, and this case
+  still needs one run with a real provider component.
+
 ### 7. Cloudflare
 
 Cloudflare types need link keys before any of this applies to them.
