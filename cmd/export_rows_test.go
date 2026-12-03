@@ -25,6 +25,17 @@ exports: "addresses": {
 	}
 	format: "json"
 }
+exports: "zoned": {
+	query: "host_address"
+	with: zones: "zone_owner"
+	shape: {
+		in: _
+		with: zones: _
+		let ownerOf = {for z in with.zones {(z.zone): z.owner}}
+		out: [for r in in {host: r.host, owner: ownerOf[r.zone]}]
+	}
+	format: "json"
+}
 exports: "leaky": {
 	query: "host_credential"
 	shape: {in: _, out: {keys: [for r in in {r.key}]}}
@@ -140,4 +151,19 @@ func TestExportRowsUnknownExportListsDeclared(t *testing.T) {
 	r := runCLI(t, "export", "rows", "no-such", "--out", filepath.Join(t.TempDir(), "x.json"))
 	require.Error(t, r.Err)
 	assert.Contains(t, r.Stderr+r.Err.Error(), "declared: addresses, leaky")
+}
+
+// A with relation reaches the shape whole: the constraints filter the
+// export's own query only.
+func TestExportRowsWithRelation(t *testing.T) {
+	exportRowsWorkspace(t)
+	for _, args := range []string{`{"zone":"internal","owner":"platform"}`, `{"zone":"public","owner":"edge-team"}`} {
+		require.NoError(t, runCLI(t, "facts", "add", "--relation", "zone_owner", "--args", args).Err)
+	}
+	out := filepath.Join(t.TempDir(), "zoned.json")
+	r := runCLI(t, "export", "rows", "zoned", "host=edge", "--out", out)
+	require.NoError(t, r.Err, r.Stderr)
+	got, err := os.ReadFile(out)
+	require.NoError(t, err)
+	assert.JSONEq(t, `[{"host":"edge","owner":"edge-team"}]`, string(got))
 }

@@ -128,3 +128,44 @@ func TestCheckOutPath(t *testing.T) {
 	_, err = CheckOutPath(outside)
 	require.ErrorContains(t, err, "is a directory")
 }
+
+// The files of one directory are one CUE package: a hidden field of one file
+// serves an export of another. A with relation's rows reach the shape at
+// with.<name>, sorted, and a name with no rows is an empty list.
+func TestLoadSharesHiddenFieldsAndRendersWith(t *testing.T) {
+	dir := t.TempDir()
+	writeDecl(t, dir, "shared.cue", "package exports\n\n_mark: {from: string, out: \"<\\(from)>\"}\n")
+	writeDecl(t, dir, "hosts.cue", `package exports
+
+exports: hosts: {
+	query: "host"
+	with: {owners: "host_owner", notes: "host_note"}
+	shape: {
+		in: _
+		with: {owners: _, notes: _}
+		let ownerOf = {for o in with.owners {(o.host): o.owner}}
+		out: {
+			hosts: [for r in in {name: (_mark & {from: r.host}).out, owner: ownerOf[r.host]}]
+			notes: len(with.notes)
+		}
+	}
+	format: "json"
+}
+`)
+	exports, err := Load(dir)
+	require.NoError(t, err)
+	export := exports["hosts"]
+	assert.Equal(t, filepath.Join(dir, "hosts.cue"), export.Source)
+	assert.Equal(t, map[string]string{"owners": "host_owner", "notes": "host_note"}, export.With)
+
+	doc, err := export.RenderWith(
+		[]map[string]any{{"host": "web"}, {"host": "api"}},
+		map[string][]map[string]any{"owners": {{"host": "web", "owner": "ann"}, {"host": "api", "owner": "bo"}}})
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"hosts":[{"name":"<api>","owner":"bo"},{"name":"<web>","owner":"ann"}],"notes":0}`, string(doc.Bytes))
+
+	bad := t.TempDir()
+	writeDecl(t, bad, "x.cue", `exports: x: {query: "r", with: {more: ""}, shape: {in: _, out: {}}, format: "json"}`)
+	_, err = Load(bad)
+	require.ErrorContains(t, err, "with: more must not be blank")
+}

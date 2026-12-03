@@ -57,3 +57,20 @@ pulumi_import_row_plain: {
 		{not: {rel: "iac_read_by", args: {resource_id: "$R"}}},
 	]
 }
+
+// iac_component_hint — a component to propose as the parent of a resource:
+// a component of a stack whose direct child is in the same container as the
+// resource. The child is a resource that the stack manages. The stack's root
+// resource (depth 0) is not a component. A resource has zero, one or several
+// hints, and the row holds every resource with such a component, managed or
+// not. The pulumi-import-into-components export reads the relation.
+iac_component_hint_pulumi: {
+	head: {rel: "iac_component_hint", args: {resource_id: "$R", component_urn: "$P", stack: "$S"}}
+	body: [
+		{rel: "iac_container", args: {resource_id: "$R", container: "$C"}},
+		{rel: "iac_container", args: {resource_id: "$X", container: "$C"}},
+		{rel: "iac_managed", args: {resource_id: "$X", tool: "pulumi", stack: "$S", urn: "$U"}},
+		{rel: "pulumi_resource", args: {urn: "$U", parent: "$P", has_parent: true}},
+		{rel: "pulumi_resource", args: {urn: "$P", custom: false, depth: ">0"}},
+	]
+}

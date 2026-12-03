@@ -257,6 +257,23 @@ As built (step 4):
   declaration, with the flag `--allow-stale`. See
   [Export rows as one document](../datalog.md#export-rows-as-one-document).
 
+As built (step 6, `pudl-19oc.6`):
+
+- `iac_component_hint(resource_id, component_urn, stack)` has a third
+  argument. A component belongs to one stack, and the export must not put
+  a component of another stack into the file.
+- The component form is a second export, `pulumi-import-into-components`.
+  The default export stays flat. A hint counts only when its stack is a
+  stack hint of the resource in the selected rows. One hint gives `parent`
+  and a `nameTable` entry. Zero or several hints leave the entry flat, and
+  the summary lists the resources with several.
+- An export declaration takes `with: {<name>: "<relation>"}`. The shape
+  gets every row of each relation at `with.<name>`. The export reads
+  `iac_component_hint` this way, so `pulumi_import_row` did not change.
+  The `.cue` files of one exports directory are one CUE package, so the
+  exports share the import map. See
+  [Export rows as one document](../datalog.md#export-rows-as-one-document).
+
 #### Spike result: components in the import file (2026-12-02, `pudl-19oc.7`)
 
 Run on a scratch stack with a local file backend, Pulumi v3.268.0, a
@@ -338,7 +355,7 @@ for GCP. No guess goes into the table.
 | 3 | Named exports over query rows: schema, command, `--out` rules, tests (built 2026-12-02, `pudl-19oc.3`) | about 1 day |
 | 4 | Import map for the ten linked GCP types, the `pulumi-import` export, stack hints, the freshness guard (built 2026-12-02, `pudl-19oc.4`). The scratch-stack run is not done: it needs cloud credentials | about 1 day |
 | 5 | Cloudflare link kind, state `id` formats, import map entries | about 1 day |
-| 6 | Component hints (`parent`, `nameTable`) | about 1 day, after first use shows the need |
+| 6 | Component hints (`parent`, `nameTable`): `iac_component_hint` and the `pulumi-import-into-components` export (built 2026-12-02, `pudl-19oc.6`). No run against a real stack yet | about 1 day |
 
 Step 2 is useful alone: it gives the list of what is outside IaC. Steps 3
 and 4 turn that list into a file. Step 5 can move ahead of step 4 if

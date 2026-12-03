@@ -21,8 +21,11 @@ Installed files, under `.pudl/`:
 | `schema/pudl/rules/pulumi_pack.cue` | `pulumi_managed` and `pulumi_ancestor` |
 | `schema/pudl/rules/pulumi_iac.cue` | IaC coverage: `iac_managed`, `iac_unmanaged` and the relations they read |
 | `schema/models/pulumi_iac.cue` | The `iac-unmanaged` check, off by default |
-| `schema/pudl/rules/pulumi_import.cue` | `iac_stack_hint` and `pulumi_import_row`, the rows of the import file |
-| `schema/pudl/exports/pulumi_import.cue` | The `pulumi-import` export and `_pulumiImport`, the import map |
+| `schema/pudl/rules/pulumi_import.cue` | `iac_stack_hint`, `iac_component_hint` and `pulumi_import_row`, the rows of the import file |
+| `schema/pudl/exports/pulumi_import.cue` | The `pulumi-import` export: flat entries |
+| `schema/pudl/exports/pulumi_import_into_components.cue` | The `pulumi-import-into-components` export: entries with a parent |
+| `schema/pudl/exports/pulumi_import_map.cue` | `_pulumiImport`, the import map |
+| `schema/pudl/exports/pulumi_import_rows.cue` | `_pulumiImportRows`: the entries and summary lines that the exports share |
 | `populators/pulumi/*.json` | Fixtures: guard responses, a stack list in two pages, update histories, states |
 
 ## The live collectors
@@ -297,7 +300,8 @@ nothing else:
 - No property values.
 - No `parent` and no `provider`: each entry is flat, at the stack root. If
   the stack builds its resources inside components, move the generated code
-  into the component by hand.
+  into the component by hand, or use the `pulumi-import-into-components`
+  export (below).
 - Never a `version`, so the target stack's own provider decides.
 - Names are unique in the file. Resources that share a name get a number
   each (`app_1`, `app_2`).
@@ -347,6 +351,43 @@ The summary prints:
 
 Without a pack that has `iac_container` rules, a query warns that
 `iac_container` has no rule, and no resource has a hint.
+
+### Component hints: import under an existing component
+
+A stack built from components expects a new resource to be the child of a
+component. The `pulumi-import-into-components` export writes the same file
+as `pulumi-import`, and also sets `parent` where one component fits:
+
+```bash
+pudl export rows pulumi-import-into-components stack=<org>/<project>/<stack> --out ~/imports/network.json
+```
+
+| Relation | Arguments |
+| --- | --- |
+| `iac_component_hint` (rule) | `resource_id`, `component_urn`, `stack`: a component of the stack with a direct child that the stack manages and that is in the same container as the resource. The stack's root resource is not a component. A resource has zero, one or several hints |
+
+- A hint counts when its stack is a stack hint of the resource in the
+  selected rows. With `stack=<name>`, only the components of that stack
+  count.
+- A resource with one such component gets `parent: <name>`. The file's
+  `nameTable` maps `<name>` to the component's URN from state. `<name>` is
+  the component's name and `__parent` (`core-subnets__parent`). No resource
+  name holds `__`. Components that share a name get a number each.
+- A resource with no hint, or with several, stays flat. The summary lists
+  the resources with several hints and each component. pudl never chooses.
+- The summary names each parent, its URN, its stack and its new children.
+  It warns when the parents are in more than one stack, because an import
+  takes one stack.
+- The default export, `pulumi-import`, never sets `parent`.
+
+pudl writes no program code. After the import, declare each child inside
+its component by hand, with the name from the file. The summary prints the
+import line with `--generate-code=false`.
+
+The file form follows one run on a scratch stack (Pulumi v3.268.0, see the
+design's spike result): the child got a URN under the component, and
+`pulumi preview` showed no changes after the hand edit. No run has checked
+a file from this export against a real stack yet.
 
 ## Fixtures
 
