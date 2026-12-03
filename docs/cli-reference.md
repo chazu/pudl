@@ -726,6 +726,14 @@ optional shape.summary (a list of strings) gives lines to print after the
 write. '{out}' in a summary line becomes the output path. Positional
 constraints filter the query, as in 'pudl query'.
 
+An export can read more relations:
+
+    with: {owners: "host_owner"}
+
+The shape then gets every row of host_owner at with.owners. Constraints do
+not filter a with relation. The .cue files of one exports directory are one
+CUE package, so they can share hidden fields.
+
 An export can declare a freshness guard:
 
     freshness: {schemas: ["inventory.#Host"], max_lag: "24h"}

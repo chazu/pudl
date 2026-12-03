@@ -20,7 +20,7 @@ import (
 	pulumipack "github.com/chazu/pudl/packs/pulumi"
 )
 
-const pulumiImportExportFile = "schema/pudl/exports/pulumi_import.cue"
+const pulumiImportExportDir = "schema/pudl/exports"
 
 // pulumiImportFile is the documented format of `pulumi import --file`
 // (https://www.pulumi.com/docs/iac/cli/commands/pulumi_import/): a
@@ -43,31 +43,41 @@ type pulumiImportFile struct {
 	} `json:"resources"`
 }
 
-// requirePulumiImportFile checks a document against the format, and against
-// what this export promises: unique names, no parent, no provider, never a
-// version. It returns the resource names in file order.
-func requirePulumiImportFile(t *testing.T, doc []byte) []string {
+// decodePulumiImportFile checks a document against the format, and against
+// what every pulumi-import export promises: unique names, no provider, never
+// a version and no property values.
+func decodePulumiImportFile(t *testing.T, doc []byte) pulumiImportFile {
 	t.Helper()
 	var file pulumiImportFile
 	dec := json.NewDecoder(bytes.NewReader(doc))
 	dec.DisallowUnknownFields()
 	require.NoError(t, dec.Decode(&file), string(doc))
-	require.Nil(t, file.NameTable, "a flat file needs no nameTable")
 	typeToken := regexp.MustCompile(`^[a-z][A-Za-z0-9-]*:[A-Za-z0-9/]+:[A-Za-z0-9]+$`)
 	seen := map[string]bool{}
-	var names []string
 	for _, r := range file.Resources {
 		require.Regexp(t, typeToken, r.Type)
 		require.Regexp(t, `^[A-Za-z0-9][A-Za-z0-9_-]*$`, r.Name)
-		require.NotEmpty(t, r.ID)
 		require.False(t, seen[r.Name], "name %q is in the file twice", r.Name)
 		seen[r.Name] = true
-		require.Nil(t, r.Parent)
 		require.Nil(t, r.Provider)
 		require.Nil(t, r.Version)
 		require.Nil(t, r.PluginDownloadURL)
 		require.Nil(t, r.LogicalName)
 		require.Nil(t, r.Properties, "the file holds names and IDs, never property values")
+	}
+	return file
+}
+
+// requirePulumiImportFile checks a flat document: no nameTable, no parent
+// and no component. It returns the resource names in file order.
+func requirePulumiImportFile(t *testing.T, doc []byte) []string {
+	t.Helper()
+	file := decodePulumiImportFile(t, doc)
+	require.Nil(t, file.NameTable, "a flat file needs no nameTable")
+	var names []string
+	for _, r := range file.Resources {
+		require.NotEmpty(t, r.ID)
+		require.Nil(t, r.Parent)
 		require.Nil(t, r.Component)
 		require.Nil(t, r.Remote)
 		names = append(names, r.Name)
@@ -75,17 +85,22 @@ func requirePulumiImportFile(t *testing.T, doc []byte) []string {
 	return names
 }
 
-// pulumiImportExport loads the pack's export from its embedded file.
-func pulumiImportExport(t *testing.T) rowexport.Export {
+// pulumiImportExport loads one export of the pack from its embedded files.
+// The files of the exports directory are one CUE package.
+func pulumiImportExport(t *testing.T, name string) rowexport.Export {
 	t.Helper()
-	src, err := fs.ReadFile(pulumipack.Files, pulumiImportExportFile)
-	require.NoError(t, err)
 	dir := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "pulumi_import.cue"), src, 0o644))
+	entries, err := fs.ReadDir(pulumipack.Files, pulumiImportExportDir)
+	require.NoError(t, err)
+	for _, entry := range entries {
+		src, err := fs.ReadFile(pulumipack.Files, pulumiImportExportDir+"/"+entry.Name())
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(dir, entry.Name()), src, 0o644))
+	}
 	exports, err := rowexport.Load(dir)
 	require.NoError(t, err)
-	require.Equal(t, []string{"pulumi-import"}, rowexport.Names(exports))
-	return exports["pulumi-import"]
+	require.Contains(t, exports, name)
+	return exports[name]
 }
 
 // TestPulumiImportMapCoversLinkedSchemas holds _pulumiImport equal to the
@@ -97,7 +112,7 @@ func TestPulumiImportMapCoversLinkedSchemas(t *testing.T) {
 	for schema := range iacGCPLinks {
 		want = append(want, "gcp."+schema)
 	}
-	for _, f := range packTopLevel(t, pulumipack.Files, filepath.Dir(pulumiImportExportFile)) {
+	for _, f := range packTopLevel(t, pulumipack.Files, pulumiImportExportDir) {
 		if fieldName(f) != "_pulumiImport" {
 			continue
 		}
@@ -158,7 +173,7 @@ func TestPulumiImportDocumentGolden(t *testing.T) {
 			"key": `{"id":"0123"}`, "stack": "", "via": "", "read_by": ""},
 	}
 
-	doc, err := pulumiImportExport(t).Render(rows)
+	doc, err := pulumiImportExport(t, "pulumi-import").Render(rows)
 	require.NoError(t, err)
 	found, err := doc.Secrets()
 	require.NoError(t, err)
@@ -215,7 +230,7 @@ func TestPulumiImportDocumentGolden(t *testing.T) {
 	}, doc.Summary)
 
 	// No row gives an empty file and no next step.
-	doc, err = pulumiImportExport(t).Render(nil)
+	doc, err = pulumiImportExport(t, "pulumi-import").Render(nil)
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"resources":[]}`, string(doc.Bytes))
 	assert.Equal(t, []string{"0 resource(s) in the file. Each entry is flat, at the stack root: no parent, no provider, no version."}, doc.Summary)

@@ -416,7 +416,8 @@ pudl query RELATION [field=value ...]
 A named export writes the rows of a relation as one file. A pack or the
 workspace declares it in a CUE file under `schema/pudl/exports/`, beside
 `schema/pudl/rules/`. A workspace export shadows a pack export of the same
-name.
+name. The `.cue` files of one exports directory are one CUE package, so they
+can share hidden fields. An export name must be in one file only.
 
 ```cue
 exports: "addresses": {
@@ -435,7 +436,7 @@ pudl export rows addresses zone=internal --out ~/exports/addresses.json
 ```
 
 - `query`, `shape` and `format` are required. `format` is `"json"`.
-  `freshness` is optional (see below).
+  `with` and `freshness` are optional (see below).
 - `shape` is an `{in, out}` shape, as a run's `transform` is. `in` is the
   list of all rows, sorted. `out` is the whole document: a concrete object
   or list. Name each field you want in `out`, so the shape is an allow list.
@@ -446,6 +447,26 @@ pudl export rows addresses zone=internal --out ~/exports/addresses.json
 - The command scans the document for likely secrets before the write. If it
   finds one, it prints the path and the kind, and writes nothing.
 - The file is created with mode `0600`. The command runs no other command.
+
+An export that needs the rows of more relations names them in `with`:
+
+```cue
+exports: "owned-hosts": {
+	query: "host_address"
+	with: owners: "host_owner"
+	shape: {
+		in: _
+		with: owners: _ // every row of host_owner, as one list
+		let ownerOf = {for o in with.owners {(o.host): o.owner}}
+		out: [for r in in {host: r.host, owner: ownerOf[r.host]}]
+	}
+	format: "json"
+}
+```
+
+- The shape gets every row of each relation at `with.<name>`, sorted.
+- Constraints filter the rows of `query` only. A `with` relation is never
+  filtered, so the shape must join it to `in`.
 
 An export whose rows are wrong when one collector is older than the others
 declares a freshness guard:

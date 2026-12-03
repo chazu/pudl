@@ -20,12 +20,21 @@ type Document struct {
 var (
 	outPath     = cue.ParsePath("out")
 	summaryPath = cue.ParsePath("summary")
+	withPath    = cue.ParsePath("with")
 )
 
-// Render passes every row to the shape as one `in` list and returns the
-// document that `out` gives. The rows are sorted first, so the same rows give
-// the same document. out must be a concrete object or list.
+// Render is RenderWith for an export that declares no with relation.
 func (e Export) Render(rows []map[string]any) (*Document, error) {
+	return e.RenderWith(rows, nil)
+}
+
+// RenderWith passes every row to the shape as one `in` list and returns the
+// document that `out` gives. with holds the rows of each relation that the
+// export's with field names. The shape gets them at with.<name>, and an
+// empty list for a name that with does not hold. All rows are sorted first,
+// so the same rows give the same document. out must be a concrete object or
+// list.
+func (e Export) RenderWith(rows []map[string]any, with map[string][]map[string]any) (*Document, error) {
 	sorted, err := sortRows(rows)
 	if err != nil {
 		return nil, err
@@ -33,6 +42,18 @@ func (e Export) Render(rows []map[string]any) (*Document, error) {
 	filled, err := e.shape.Fill(sorted)
 	if err != nil {
 		return nil, fmt.Errorf("shape: rows: %w", err)
+	}
+	if len(e.With) > 0 {
+		more := map[string][]map[string]any{}
+		for name := range e.With {
+			if more[name], err = sortRows(with[name]); err != nil {
+				return nil, fmt.Errorf("with.%s: %w", name, err)
+			}
+		}
+		filled = filled.FillPath(withPath, more)
+		if err := filled.Err(); err != nil {
+			return nil, fmt.Errorf("shape: with: %w", err)
+		}
 	}
 	out := filled.LookupPath(outPath)
 	if err := out.Validate(cue.Concrete(true)); err != nil {

@@ -7,14 +7,17 @@
 //		query:  "<relation>"
 //		shape:  {in: _, out: {...}, summary?: [...string]}
 //		format: "json"
+//		with?: {<name>: "<relation>"}
 //		freshness?: {schemas: [...], max_lag?: "24h"}
 //	}
 //
 // shape is the same `{in, out}` mechanism as a run's transform, but in is the
 // list of all rows and out is the whole document. The optional summary is a
-// list of lines for the command to print. The optional freshness is a guard
-// against stale data (freshness.go). The package runs no query and writes no
-// file. It has no database access.
+// list of lines for the command to print. The optional with names more
+// relations: the shape gets every row of each one at with.<name>. The
+// optional freshness is a guard against stale data (freshness.go). The .cue
+// files of one directory are one CUE package, so they share hidden fields.
+// The package runs no query and writes no file. It has no database access.
 package rowexport
 
 import (
@@ -27,7 +30,10 @@ import (
 	"syscall"
 
 	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/cue/build"
 	"cuelang.org/go/cue/cuecontext"
+	"cuelang.org/go/cue/parser"
 
 	"github.com/chazu/pudl/internal/systemmodel"
 )
@@ -41,42 +47,28 @@ type Export struct {
 	Query  string // the relation to query
 	Format string
 	Source string // the file that declares it
+	// With maps a name to a relation. The shape gets that relation's rows
+	// at with.<name>.
+	With map[string]string
 	// Freshness is nil when the export declares no guard.
 	Freshness *Freshness
 	shape     *systemmodel.Transform
 }
 
-// Load reads the exports declared in the .cue files of each directory. A
-// later directory shadows an earlier one by export name, as rule paths do. A
-// directory that does not exist declares nothing.
+// Load reads the exports declared in the .cue files of each directory. The
+// files of one directory are one CUE package. A later directory shadows an
+// earlier one by export name, as rule paths do. A directory that does not
+// exist declares nothing.
 func Load(dirs ...string) (map[string]Export, error) {
 	ctx := cuecontext.New()
 	exports := map[string]Export{}
 	for _, dir := range dirs {
-		entries, err := os.ReadDir(dir)
+		found, err := loadDir(ctx, dir)
 		if err != nil {
-			if os.IsNotExist(err) || errors.Is(err, syscall.ENOTDIR) {
-				continue
-			}
 			return nil, err
 		}
-		inDir := map[string]string{}
-		for _, entry := range entries {
-			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".cue") {
-				continue
-			}
-			path := filepath.Join(dir, entry.Name())
-			found, err := loadFile(ctx, path)
-			if err != nil {
-				return nil, fmt.Errorf("%s: %w", path, err)
-			}
-			for _, e := range found {
-				if other, dup := inDir[e.Name]; dup {
-					return nil, fmt.Errorf("export %q is declared in %s and in %s", e.Name, other, path)
-				}
-				inDir[e.Name] = path
-				exports[e.Name] = e
-			}
+		for _, e := range found {
+			exports[e.Name] = e
 		}
 	}
 	return exports, nil
@@ -92,15 +84,47 @@ func Names(exports map[string]Export) []string {
 	return names
 }
 
-// loadFile reads the `exports` field of one CUE file.
-func loadFile(ctx *cue.Context, path string) ([]Export, error) {
-	data, err := os.ReadFile(path)
+// loadDir reads the `exports` field of the package that the .cue files of one
+// directory make. An export name must be in one file only.
+func loadDir(ctx *cue.Context, dir string) ([]Export, error) {
+	entries, err := os.ReadDir(dir)
 	if err != nil {
+		if os.IsNotExist(err) || errors.Is(err, syscall.ENOTDIR) {
+			return nil, nil
+		}
 		return nil, err
 	}
-	v := ctx.CompileBytes(data, cue.Filename(path))
+	inst := build.NewContext().NewInstance(dir, nil)
+	source := map[string]string{}
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".cue") {
+			continue
+		}
+		path := filepath.Join(dir, entry.Name())
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		file, err := parser.ParseFile(path, data, parser.ParseComments)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+		for _, name := range declaredNames(file) {
+			if other, dup := source[name]; dup && other != path {
+				return nil, fmt.Errorf("export %q is declared in %s and in %s", name, other, path)
+			}
+			source[name] = path
+		}
+		if err := inst.AddSyntax(file); err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+	}
+	if len(inst.Files) == 0 {
+		return nil, nil
+	}
+	v := ctx.BuildInstance(inst)
 	if err := v.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%s: %w", dir, err)
 	}
 	decls := v.LookupPath(cue.ParsePath("exports"))
 	if !decls.Exists() {
@@ -108,23 +132,54 @@ func loadFile(ctx *cue.Context, path string) ([]Export, error) {
 	}
 	iter, err := decls.Fields()
 	if err != nil {
-		return nil, fmt.Errorf("exports: %w", err)
+		return nil, fmt.Errorf("%s: exports: %w", dir, err)
 	}
 	var out []Export
 	for iter.Next() {
 		name := iter.Selector().Unquoted()
+		where := dir
+		if path, ok := source[name]; ok {
+			where = path
+		}
 		e, err := decode(name, iter.Value())
 		if err != nil {
-			return nil, fmt.Errorf("exports.%q: %w", name, err)
+			return nil, fmt.Errorf("%s: exports.%q: %w", where, name, err)
 		}
-		e.Source = path
+		e.Source = where
 		out = append(out, e)
 	}
 	return out, nil
 }
 
+// declaredNames lists the export names that one file declares: the fields
+// of each top-level `exports` struct.
+func declaredNames(file *ast.File) []string {
+	var names []string
+	for _, decl := range file.Decls {
+		field, ok := decl.(*ast.Field)
+		if !ok {
+			continue
+		}
+		if label, _, err := ast.LabelName(field.Label); err != nil || label != "exports" {
+			continue
+		}
+		lit, ok := field.Value.(*ast.StructLit)
+		if !ok {
+			continue
+		}
+		for _, elt := range lit.Elts {
+			if f, ok := elt.(*ast.Field); ok {
+				if name, _, err := ast.LabelName(f.Label); err == nil {
+					names = append(names, name)
+				}
+			}
+		}
+	}
+	return names
+}
+
 // decode checks one declaration: query, shape and format are all required,
-// freshness is optional, and no other field is accepted.
+// with and freshness are optional, and no other field is accepted.
 func decode(name string, v cue.Value) (Export, error) {
 	e := Export{Name: name}
 	iter, err := v.Fields(cue.Optional(true))
@@ -133,9 +188,9 @@ func decode(name string, v cue.Value) (Export, error) {
 	}
 	for iter.Next() {
 		switch label := iter.Selector().Unquoted(); label {
-		case "query", "shape", "format", "freshness":
+		case "query", "shape", "format", "with", "freshness":
 		default:
-			return e, fmt.Errorf("unknown field %q (allowed: query, shape, format, freshness)", label)
+			return e, fmt.Errorf("unknown field %q (allowed: query, shape, format, with, freshness)", label)
 		}
 	}
 	if e.Query, err = requiredString(v, "query"); err != nil {
@@ -153,6 +208,9 @@ func decode(name string, v cue.Value) (Export, error) {
 	}
 	if e.shape, err = systemmodel.NewTransform(shape); err != nil {
 		return e, fmt.Errorf("shape: %w", err)
+	}
+	if e.With, err = decodeWith(v.LookupPath(cue.ParsePath("with"))); err != nil {
+		return e, fmt.Errorf("with: %w", err)
 	}
 	if e.Freshness, err = decodeFreshness(v.LookupPath(cue.ParsePath("freshness"))); err != nil {
 		return e, fmt.Errorf("freshness: %w", err)
@@ -173,4 +231,21 @@ func requiredString(v cue.Value, field string) (string, error) {
 		return "", fmt.Errorf("%s must not be blank", field)
 	}
 	return s, nil
+}
+
+// decodeWith reads the optional with field: a name for each more relation.
+func decodeWith(v cue.Value) (map[string]string, error) {
+	if !v.Exists() {
+		return nil, nil
+	}
+	with := map[string]string{}
+	if err := v.Decode(&with); err != nil {
+		return nil, fmt.Errorf("must map a name to a relation: %w", err)
+	}
+	for name, relation := range with {
+		if strings.TrimSpace(relation) == "" {
+			return nil, fmt.Errorf("%s must not be blank", name)
+		}
+	}
+	return with, nil
 }

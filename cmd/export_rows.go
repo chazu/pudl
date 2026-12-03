@@ -43,6 +43,14 @@ optional shape.summary (a list of strings) gives lines to print after the
 write. '{out}' in a summary line becomes the output path. Positional
 constraints filter the query, as in 'pudl query'.
 
+An export can read more relations:
+
+    with: {owners: "host_owner"}
+
+The shape then gets every row of host_owner at with.owners. Constraints do
+not filter a with relation. The .cue files of one exports directory are one
+CUE package, so they can share hidden fields.
+
 An export can declare a freshness guard:
 
     freshness: {schemas: ["inventory.#Host"], max_lag: "24h"}
@@ -131,7 +139,15 @@ func runExportRows(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	doc, err := export.Render(rows)
+	with := map[string][]map[string]any{}
+	for name, relation := range export.With {
+		// A with relation gets every row: the constraints filter the
+		// export's own query only.
+		if with[name], err = exportQueryRows(cmd, db, configDir, relation, nil); err != nil {
+			return err
+		}
+	}
+	doc, err := export.RenderWith(rows, with)
 	if err != nil {
 		return fmt.Errorf("export %s (%s): %w", export.Name, export.Source, err)
 	}
