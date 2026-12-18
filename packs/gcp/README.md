@@ -454,7 +454,7 @@ relationships (rules in `schema/pudl/rules/gcp_graph.cue`):
 
 | Relationship | From → to |
 |---|---|
-| `in_network`, `in_subnet` | subnets, firewall rules, routes, routers → network; instances, GKE clusters → subnet |
+| `in_network`, `in_subnet` | subnets, firewall rules, routes, routers, forwarding rules → network; instances, GKE clusters → subnet |
 | `peers_with` | network → peered network (state as a property) |
 | `allows_ingress_from` | enabled ingress firewall rule, public Cloud SQL instance (authorized networks), GKE control plane (enforced authorized networks) → address range |
 | `applies_to` | firewall rule → instances it targets (whole network, tag or service account) |
@@ -475,6 +475,13 @@ relationships (rules in `schema/pudl/rules/gcp_graph.cue`):
 | `in_folder`, `in_organization` | folder → its parent folder or organization |
 | `enforced_on` | hierarchical firewall policy → each organization or folder it is associated with |
 | `set_on` | organization policy → the organization, folder or project it is set on (a project stays a reference: the policy names it by number) |
+| `forwards_to` | forwarding rule → its target proxy, or its backend service (internal and network load balancers) |
+| `uses_url_map` | target HTTP(S) proxy → its URL map |
+| `presents_certificate`, `uses_ssl_policy` | target HTTPS proxy → each SSL certificate, and its SSL policy |
+| `maps_to` | URL map → its default backend service and each path matcher's default service (route and path rules are not projected) |
+| `routes_to` | backend service → each instance group or NEG; serverless NEG → its Cloud Run service (matched by project, region and name) |
+| `uses_health_check` | backend service → each health check |
+| `filtered_by` | backend service → its Cloud Armor policy |
 
 A reference to something the pack did not collect (a forwarding rule, a VPN
 tunnel, the Compute Engine default service account, a project) is drawn as
