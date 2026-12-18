@@ -4,6 +4,16 @@ Living document tracking what is built and what comes next.
 
 ## What's Built
 
+### GCP graph: folder, organization and policy edges (2026-12-18)
+
+`pudl-q4v.21`: the GCP pack's graph places a folder `in_folder` or
+`in_organization` its parent, draws a hierarchical firewall policy
+`enforced_on` each associated organization or folder, and an organization
+policy `set_on` its organization, folder or project. A project stays a
+reference, because the policy names it by number. Organizations and folders
+have the admin role. Projects are not placed under folders. See
+`implog/2026_12_18_gcp_hierarchy_graph.md`.
+
 ### CUE library upgraded to v0.18.1 (2026-12-18)
 
 pudl now builds against `cuelang.org/go v0.18.1` (was v0.16.0). From
