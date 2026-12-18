@@ -32,6 +32,14 @@ same_resource_kind_git_repo: {
 		meaning: "A git repository, keyed by its normalized URL: no userinfo; ssh and scp forms as https without a port; lower-case host without a default port; no query, fragment, trailing slash or .git."}}
 }
 
+// A cloud VM: a Kubernetes Node names its VM in spec.providerID, so a node
+// and its GCE instance or EC2 instance are one node. GCE keys are project,
+// zone and name; EC2 keys are zone and instance_id, so the two never collide.
+same_resource_kind_cloud_vm: {
+	head: {rel: "same_resource_kind", args: {kind: "cloud.vm", label: "Cloud VM",
+		meaning: "A cloud virtual machine, keyed by its GCE project, zone and name, or by its EC2 availability zone and instance ID."}}
+}
+
 // Resources holding an equal key of one kind are the same resource.
 same_resource_by_key: {
 	head: {rel: "same_resource", args: {a: "$A", b: "$B", kind: "$K"}}

@@ -34,6 +34,12 @@ package gcp
 		graph: _gcpComputeGraph & {zone: {path: "zone", last_segment: true}}
 		graph: display: {code: "GCE", label: "Compute instance", class: "compute"}
 		graph: network: via: ["in_subnet"]
+		// A Kubernetes Node on this VM holds the same key (k8s.#Node).
+		same_resource: [{kind: "cloud.vm", key: {
+			project: "project"
+			zone: {path: "zone", last_segment: true}
+			name: "name"
+		}}]
 		facts: {
 			gcp_instance: args: {
 				self_link: "selfLink"

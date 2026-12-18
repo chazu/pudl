@@ -73,10 +73,24 @@ func TestKeysFanOutOverOneWildcard(t *testing.T) {
 	}, keys)
 }
 
+func TestKeysSplitOneFieldWithMatch(t *testing.T) {
+	spec := mustParseSpec(t, `[{"kind": "cloud.vm", "key": {
+		"project": {"path": "id", "match": "^gce://([^/]+)/[^/]+/[^/]+$"},
+		"zone": {"path": "id", "match": "^gce://[^/]+/([^/]+)/[^/]+$"},
+		"name": {"path": "id", "match": "^gce://[^/]+/[^/]+/([^/]+)$"}
+	}}]`)
+	assert.Equal(t, []Key{{Kind: "cloud.vm", Key: `{"name":"vm-1","project":"p1","zone":"us-central1-a"}`}},
+		spec.Keys(map[string]any{"id": "gce://p1/us-central1-a/vm-1"}))
+	assert.Empty(t, spec.Keys(map[string]any{"id": "azure:///subscriptions/s/vm-1"}), "no part matches: no key")
+	assert.Empty(t, spec.Keys(map[string]any{"id": "gce://p1/vm-1"}), "a malformed ID yields no key")
+}
+
 func TestCanonicalChangesWithTheSpec(t *testing.T) {
 	a := mustParseSpec(t, `[{"kind": "k8s.cluster", "key": {"host": "endpoint"}}]`)
 	b := mustParseSpec(t, `[{"kind": "k8s.cluster", "key": {"host": {"path": "endpoint", "prepend": "x"}}}]`)
 	assert.NotEqual(t, a.Canonical(), b.Canonical())
+	m := mustParseSpec(t, `[{"kind": "k8s.cluster", "key": {"host": {"path": "endpoint", "match": "^(.*)$"}}}]`)
+	assert.NotEqual(t, a.Canonical(), m.Canonical())
 	assert.Equal(t, a.Canonical(), mustParseSpec(t, `[{"key": {"host": "endpoint"}, "kind": "k8s.cluster"}]`).Canonical())
 	assert.Equal(t, "", (*Spec)(nil).Canonical())
 }
