@@ -9,8 +9,9 @@ import (
 // Cloudflare content pack models (README: packs/cloudflare/README.md in the
 // PUDL source). Every live collector reads the Cloudflare API with GET
 // requests, with the token in PUDL_CLOUDFLARE_TOKEN, after the token guard
-// passes. It lists its accounts or zones at run time and observes one scope
-// per account or zone, complete: a run marks gone only what that account
+// passes. It lists its accounts or zones at run time (and the tunnels or
+// buckets of each account, with each.sub) and observes one scope per
+// account or zone, complete: a run marks gone only what that account
 // or zone no longer has.
 //
 //   cloudflare-accounts        the accounts the token can read;
@@ -22,6 +23,9 @@ import (
 //   cloudflare-tunnels         the tunnels of each account;
 //   cloudflare-access-apps     the Access applications of each account;
 //   cloudflare-r2-buckets      the R2 buckets of each account;
+//   cloudflare-tunnel-routes   the routes of each tunnel of each account;
+//   cloudflare-r2-domains      the public domains of each R2 bucket of
+//                              each account;
 //   cloudflare-fixture-*       read the bundled fixtures in
 //                              .pudl/populators/cloudflare.
 //
@@ -201,6 +205,66 @@ _cloudflareR2NotEnabled: {
 			empty_check: _cloudflareR2NotEnabled
 			set: account_id: "{{item}}"
 			transform: _cloudflareR2BucketTransform
+		}]
+	}
+}
+
+// The routes of every tunnel of each account: each.sub lists the account's
+// tunnels, and one request per tunnel reads its configuration (API doc:
+// https://developers.cloudflare.com/api/resources/zero_trust/subresources/tunnels/subresources/cloudflared/subresources/configurations/methods/get/).
+// The account is the scope, so a run marks gone a route that no tunnel of
+// the account has now.
+#CloudflareTunnelRoutes: sm.#SystemModel & {
+	name: "cloudflare-tunnel-routes"
+	observation: {scope: "cloudflare/account/{{item}}/tunnel-routes", complete: true}
+	populate: sm.#HTTPObserve & _cloudflareSource & {
+		schema: "cloudflare.#TunnelRoute"
+		each: _cloudflareAccountsEach & {
+			sub: {
+				get:  "/client/v4/accounts/{{item}}/cfd_tunnel?is_deleted=false&per_page=1000"
+				list: "result"
+				item: {in: _, out: in.id}
+				page: param: "page"
+			}
+		}
+		runs: [{
+			// One record per response: the transform lists its routes.
+			get: "/client/v4/accounts/{{item}}/cfd_tunnel/{{sub}}/configurations"
+			set: {account_id: "{{item}}", tunnel_id: "{{sub}}"}
+			transform: _cloudflareTunnelRouteTransform
+		}]
+	}
+}
+
+// The public domains of every R2 bucket of each account: each.sub lists the
+// account's buckets, and two requests per bucket read its r2.dev domain and
+// its custom domains (API docs:
+// https://developers.cloudflare.com/api/resources/r2/subresources/buckets/subresources/domains/subresources/managed/methods/list/
+// https://developers.cloudflare.com/api/resources/r2/subresources/buckets/subresources/domains/subresources/custom/methods/list/).
+// An account without R2 is an empty input, as for cloudflare-r2-buckets.
+#CloudflareR2Domains: sm.#SystemModel & {
+	name: "cloudflare-r2-domains"
+	observation: {scope: "cloudflare/account/{{item}}/r2-domains", complete: true}
+	populate: sm.#HTTPObserve & _cloudflareSource & {
+		schema: "cloudflare.#R2BucketDomain"
+		each: _cloudflareAccountsEach & {
+			sub: {
+				get:  "/client/v4/accounts/{{item}}/r2/buckets?per_page=1000"
+				list: "result.buckets"
+				item: {in: _, out: in.name}
+				page: {next: "result_info.cursor", param: "cursor"}
+				empty_status: [403]
+				empty_check: _cloudflareR2NotEnabled
+			}
+		}
+		runs: [{
+			get: "/client/v4/accounts/{{item}}/r2/buckets/{{sub}}/domains/managed"
+			set: {account_id: "{{item}}", bucket: "{{sub}}"}
+			transform: _cloudflareR2ManagedDomainTransform
+		}, {
+			get: "/client/v4/accounts/{{item}}/r2/buckets/{{sub}}/domains/custom"
+			set: {account_id: "{{item}}", bucket: "{{sub}}"}
+			transform: _cloudflareR2CustomDomainTransform
 		}]
 	}
 }

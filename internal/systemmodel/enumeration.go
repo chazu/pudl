@@ -42,22 +42,23 @@ func (r CommandRun) usesItem() bool {
 			return true
 		}
 	}
-	return setUsesItem(r.Set)
+	return setUses(r.Set, ItemPlaceholder)
 }
 
-func setUsesItem(v any) bool {
+// setUses reports whether a string value of set holds placeholder.
+func setUses(v any, placeholder string) bool {
 	switch v := v.(type) {
 	case string:
-		return strings.Contains(v, ItemPlaceholder)
+		return strings.Contains(v, placeholder)
 	case map[string]any:
 		for _, child := range v {
-			if setUsesItem(child) {
+			if setUses(child, placeholder) {
 				return true
 			}
 		}
 	case []any:
 		for _, child := range v {
-			if setUsesItem(child) {
+			if setUses(child, placeholder) {
 				return true
 			}
 		}
@@ -73,25 +74,26 @@ func (r CommandRun) ForItem(item string) CommandRun {
 		out.Argv[i] = strings.ReplaceAll(arg, ItemPlaceholder, item)
 	}
 	if r.Set != nil {
-		out.Set, _ = substituteItem(r.Set, item).(map[string]any)
+		out.Set, _ = substitute(r.Set, ItemPlaceholder, item).(map[string]any)
 	}
 	return out
 }
 
-func substituteItem(v any, item string) any {
+// substitute replaces placeholder with value in the string values of v.
+func substitute(v any, placeholder, value string) any {
 	switch v := v.(type) {
 	case string:
-		return strings.ReplaceAll(v, ItemPlaceholder, item)
+		return strings.ReplaceAll(v, placeholder, value)
 	case map[string]any:
 		out := make(map[string]any, len(v))
 		for k, child := range v {
-			out[k] = substituteItem(child, item)
+			out[k] = substitute(child, placeholder, value)
 		}
 		return out
 	case []any:
 		out := make([]any, len(v))
 		for i, child := range v {
-			out[i] = substituteItem(child, item)
+			out[i] = substitute(child, placeholder, value)
 		}
 		return out
 	}

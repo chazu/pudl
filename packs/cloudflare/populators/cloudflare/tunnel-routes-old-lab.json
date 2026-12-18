@@ -1,0 +1,12 @@
+{
+  "success": true,
+  "errors": [],
+  "messages": [],
+  "result": {
+    "account_id": "000000000000000000000000000000a1",
+    "tunnel_id": "00000000-0000-4000-8000-0000000000e2",
+    "source": "local",
+    "version": 0,
+    "config": null
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "success": true,
+  "errors": [],
+  "messages": [],
+  "result": {
+    "bucketId": "FAKE-CF-R2-BUCKET-ID",
+    "domain": "pub-00000000000000000000000000000001.r2.dev",
+    "enabled": true
+  }
+}

@@ -12,6 +12,7 @@ pudl check cloudflare-fixture-accounts cloudflare-fixture-zones \
   cloudflare-fixture-dns-records cloudflare-fixture-zone-settings \
   cloudflare-fixture-rulesets cloudflare-fixture-tunnels \
   cloudflare-fixture-access-apps cloudflare-fixture-r2-buckets \
+  cloudflare-fixture-tunnel-routes cloudflare-fixture-r2-domains \
   cloudflare-fixture-posture-checks        # fixtures; no Cloudflare access
 ```
 
@@ -25,7 +26,8 @@ Installed files, under `.pudl/`:
 | `schema/cloudflare/dns.cue` | `cloudflare.#DNSRecord` (draft) |
 | `schema/cloudflare/waf.cue` | `cloudflare.#Ruleset` (draft) |
 | `schema/cloudflare/zerotrust.cue` | `cloudflare.#Tunnel`, `#AccessApp` (draft) |
-| `schema/cloudflare/r2.cue` | `cloudflare.#R2Bucket` (draft) |
+| `schema/cloudflare/tunnel_route.cue` | `cloudflare.#TunnelRoute` (draft) |
+| `schema/cloudflare/r2.cue` | `cloudflare.#R2Bucket`, `#R2BucketDomain` (draft) |
 | `schema/cloudflare/owners.cue` | `_cloudflareZoneOwners`, `_cloudflareAccountOwners` |
 | `schema/models/cloudflare_settings.cue` | `_cloudflareAPI`, `_cloudflareTokenVerify` |
 | `schema/models/cloudflare_pack.cue` | The token guard and the live collectors |
@@ -52,6 +54,8 @@ your own data, then set `review: {status: "validated", ...}`.
 | `cloudflare-tunnels` | `GET /accounts/<account>/cfd_tunnel?is_deleted=false` | account |
 | `cloudflare-access-apps` | `GET /accounts/<account>/access/apps` | account |
 | `cloudflare-r2-buckets` | `GET /accounts/<account>/r2/buckets` | account |
+| `cloudflare-tunnel-routes` | the tunnels as above, then `GET /accounts/<account>/cfd_tunnel/<tunnel>/configurations` per tunnel | account |
+| `cloudflare-r2-domains` | the buckets as above, then `GET /accounts/<account>/r2/buckets/<bucket>/domains/managed` and `.../domains/custom` per bucket | account |
 
 All use the `#HTTPObserve` populate source: GET requests only, to
 `https://api.cloudflare.com` only, with the token from
@@ -59,7 +63,10 @@ All use the `#HTTPObserve` populate source: GET requests only, to
 `CLOUDFLARE_API_KEY` or a wrangler configuration.
 
 Each collector lists its accounts or zones at run time and reads every page
-of every list. A scope is complete: a run marks gone only what that account
+of every list. `cloudflare-tunnel-routes` and `cloudflare-r2-domains` also
+list the tunnels or buckets of each account (`each.sub` of
+`#HTTPObserve`) and send one or two requests per tunnel or bucket. A
+tunnel or bucket listing that fails is a failed input of its account. A scope is complete: a run marks gone only what that account
 or zone no longer has. An account or zone that fails to read is a failed
 input, and then nothing of it is marked gone. `cloudflare-accounts` has one
 scope for what the token can read, so use one token per workspace.
@@ -76,9 +83,9 @@ permissions and no others, for the accounts and zones to collect:
 | Zone | DNS: Read | `cloudflare-dns-records` |
 | Zone | Zone Settings: Read | `cloudflare-zone-settings` |
 | Zone | Zone WAF: Read | `cloudflare-rulesets` |
-| Account | Cloudflare Tunnel: Read | `cloudflare-tunnels` |
+| Account | Cloudflare Tunnel: Read | `cloudflare-tunnels`, `cloudflare-tunnel-routes` |
 | Account | Access: Apps and Policies: Read | `cloudflare-access-apps` |
-| Account | Workers R2 Storage: Read | `cloudflare-r2-buckets` |
+| Account | Workers R2 Storage: Read | `cloudflare-r2-buckets`, `cloudflare-r2-domains` |
 
 Export the token as `PUDL_CLOUDFLARE_TOKEN` in the shell that runs pudl. A
 collector whose permission the token lacks fails with `HTTP 403`; the
@@ -91,7 +98,8 @@ the dashboard.
 pudl model validate cloudflare-zones
 pudl check cloudflare-accounts cloudflare-zones cloudflare-dns-records \
   cloudflare-zone-settings cloudflare-rulesets cloudflare-tunnels \
-  cloudflare-access-apps cloudflare-posture-checks
+  cloudflare-access-apps cloudflare-tunnel-routes cloudflare-r2-domains \
+  cloudflare-posture-checks
 ```
 
 ### The token guard
@@ -140,6 +148,8 @@ pack's tests fail if one is stored.
 | `#Tunnel` | `id` | `id`, `account_id`, `name`, `status`, `tun_type`, `config_src`, `connections` (a count), the three dates | Each connection (connector ID, origin address), `metadata` |
 | `#AccessApp` | `id` | `id`, `account_id`, `name`, `type`, `domain`, `hostname`, `self_hosted_domains`, `session_duration`, `auto_redirect_to_identity`, `app_launcher_visible`, `allowed_idp_count`, `policy_count`, the two dates; of each policy `id`, `name`, `decision`, `precedence`, the selector kinds of `include`, `exclude` and `require`, `everyone` | What a selector selects (emails, domains, groups, service tokens), `aud`, `saas_app`, `scim_config`, CORS headers, the deny message and URLs, the logo |
 | `#R2Bucket` | `account_id`, `jurisdiction`, `name` | `name`, `jurisdiction`, `location`, `storage_class`, `creation_date` | Nothing |
+| `#TunnelRoute` | `tunnel_id`, `index` | `account_id`, `tunnel_id`, `index`, `hostname`, `path`, `service`, `name` (hostname and path, or `catch-all`) | Each rule's `originRequest` (origin TLS, host header, Access team and audience tags), the tunnel-wide `originRequest`, `warp-routing` |
+| `#R2BucketDomain` | `account_id`, `bucket`, `kind`, `domain` | `account_id`, `bucket`, `kind` (`managed` or `custom`), `domain`, `enabled`; of a custom domain `ownership_status`, `ssl_status`, `min_tls`, `zone_id`, `zone_name` | The r2.dev `bucketId`, a custom domain's `ciphers` |
 
 Notes:
 
@@ -161,13 +171,19 @@ Notes:
 - An account that never enabled Access or R2 answers 403 with an error
   that says so: an empty input (`empty_check` reads the error). A 403 for
   a permission the token lacks is a failed input.
+- The field names of `#TunnelRoute` and `#R2BucketDomain` come from
+  Cloudflare's API docs (cited in the schemas) and were not checked
+  against a live account. The docs do not say what the configurations
+  request answers for a tunnel configured in its connector's file; the
+  fixture assumes `config: null`, which gives no routes.
 
 ## Limits
 
-- **Tunnel routes are not collected.** A tunnel's public hostnames show as
-  DNS records; the origin service of each route does not.
+- **Tunnel routes** come from the remote configuration only. A tunnel
+  whose routes are in its connector's file (`config_src: local`) has no
+  route records; its public hostnames still show as DNS records.
 - **R2**: the API lists the buckets of the default jurisdiction only, and
-  the pack does not read whether a bucket has a public domain.
+  the domain requests read that jurisdiction too.
 - **Rulesets**: three zone phases (`http_request_firewall_custom`,
   `http_ratelimit`, `http_request_firewall_managed`). Account-level
   rulesets, and the deprecated firewall rules and rate limits, are not
@@ -194,6 +210,8 @@ Notes:
 | `cloudflare_access_app` | `#AccessApp` | `id`, `account`, `name`, `type`, `hostname`, `policies` |
 | `cloudflare_access_policy` | each policy | `policy`, `name`, `decision`, `everyone` |
 | `cloudflare_r2_bucket` | `#R2Bucket` | `account`, `name`, `jurisdiction`, `location`, `storage_class` |
+| `cloudflare_tunnel_route` | `#TunnelRoute` | `tunnel`, `account`, `index`, `hostname`, `path`, `service` |
+| `cloudflare_r2_domain` | `#R2BucketDomain` | `account`, `bucket`, `kind`, `domain`, `enabled` |
 
 Every fact also has `entry_id` and `resource_id`. Join a rule or a policy
 to its ruleset or application on `entry_id`.
@@ -209,6 +227,7 @@ The Pulumi pack reads the relation when it writes an import file. See
 ```bash
 pudl query cloudflare_dns_record type=A proxied=false   # addresses published as they are
 pudl query cloudflare_zone_settings ssl=flexible
+pudl query cloudflare_r2_domain enabled=true             # buckets anyone can read
 ```
 
 ## Checks
@@ -238,6 +257,9 @@ fixture collectors.
 | `applies_to` | ruleset | zone |
 | `applies_to` | Access application | the DNS record of its hostname |
 | `routes_to` | CNAME record to a tunnel | tunnel |
+| `in_tunnel` | tunnel route | tunnel |
+| `serves` | tunnel route | the DNS record of its hostname |
+| `public_at` | R2 bucket | each enabled domain of the bucket (r2.dev or custom) |
 | `routes_to` | A record | the reserved external GCP address with that IP, and the external GCP forwarding rule with it (GCP pack) |
 
 A zone and its settings record are one node (`same_resource` kind
@@ -251,4 +273,6 @@ well. `example.net` is paused, with flexible SSL, TLS 1.0 and no HTTPS
 redirect, and has no rulesets. The Access applications include one open to
 everyone, one with a bypass for everyone and one with no policy; one
 tunnel is down. `www.example.com` has the address of the GCP pack's
-fixture load balancer.
+fixture load balancer. The `shop-prod` tunnel has three routes; `old-lab`
+is configured locally and has none. `shop-assets` is public at its r2.dev
+domain and at `assets.example.com`; `shop-logs` has no enabled domain.

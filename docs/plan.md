@@ -14,6 +14,18 @@ New `.gitignore` files leave it out of Git. Per-pack files such as
 and `settings.cue` set the same field. The gcp, aws and pulumi READMEs name
 the new file. Tracker task pudl-bcm2.
 
+### Cloudflare pack: tunnel routes and R2 public domains (2026-12-18)
+
+`#HTTPObserve` has a second level of inputs: `each.sub` lists the
+sub-inputs of each input, and runs use `{{sub}}`. Two new Cloudflare
+collectors use it. `cloudflare-tunnel-routes` reads the ingress rules of
+every tunnel (`cloudflare.#TunnelRoute`), and `cloudflare-r2-domains`
+reads the r2.dev and custom domains of every R2 bucket
+(`cloudflare.#R2BucketDomain`). New graph edges: `in_tunnel`, `serves`
+and `public_at`. The field names come from Cloudflare's API docs and were
+not checked against a live account. See
+`implog/S-df86-cloudflare-tunnel-routes-r2-domains.md` (`pudl-2nnb`).
+
 ### Argo CD pack: destination by name through cluster Secrets (2026-12-18)
 
 `argocd-clusters` and its fixture twin read Argo CD's cluster Secrets and
