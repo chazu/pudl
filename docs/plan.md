@@ -4,6 +4,18 @@ Living document tracking what is built and what comes next.
 
 ## What's Built
 
+### Cloudflare pack: tunnel routes and R2 public domains (2026-12-18)
+
+`#HTTPObserve` has a second level of inputs: `each.sub` lists the
+sub-inputs of each input, and runs use `{{sub}}`. Two new Cloudflare
+collectors use it. `cloudflare-tunnel-routes` reads the ingress rules of
+every tunnel (`cloudflare.#TunnelRoute`), and `cloudflare-r2-domains`
+reads the r2.dev and custom domains of every R2 bucket
+(`cloudflare.#R2BucketDomain`). New graph edges: `in_tunnel`, `serves`
+and `public_at`. The field names come from Cloudflare's API docs and were
+not checked against a live account. See
+`implog/S-df86-cloudflare-tunnel-routes-r2-domains.md` (`pudl-2nnb`).
+
 ### Export rows: a summary that fails to evaluate warns (2026-12-18)
 
 `pudl export rows` dropped a `shape.summary` that referred to a missing

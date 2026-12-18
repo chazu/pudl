@@ -22,6 +22,8 @@ const (
 	cloudflareFixtureZoneCom = "000000000000000000000000000000c1"
 	cloudflareFixtureZoneNet = "000000000000000000000000000000c2"
 	cloudflareFixtureTunnel  = "00000000-0000-4000-8000-0000000000e1"
+	// cloudflareFixtureTunnelLocal is configured in its connector's file.
+	cloudflareFixtureTunnelLocal = "00000000-0000-4000-8000-0000000000e2"
 )
 
 // cloudflareFixtureCollectors are the pack's fixture collectors.
@@ -29,6 +31,7 @@ var cloudflareFixtureCollectors = []string{
 	"cloudflare-fixture-accounts", "cloudflare-fixture-zones", "cloudflare-fixture-dns-records",
 	"cloudflare-fixture-zone-settings", "cloudflare-fixture-rulesets", "cloudflare-fixture-tunnels",
 	"cloudflare-fixture-access-apps", "cloudflare-fixture-r2-buckets",
+	"cloudflare-fixture-tunnel-routes", "cloudflare-fixture-r2-domains",
 }
 
 // cloudflareWorkspace installs the Cloudflare and GCP packs and runs the
@@ -333,6 +336,14 @@ func newCloudflareAPI(t *testing.T, fixtures string) *cloudflareAPI {
 		a.routes[v4+"/zones/"+zone+"/dns_records?page=1&per_page=5000"] = result(read("dns-records-"+file+".json"), map[string]any{"total_pages": 1})
 		a.routes[v4+"/zones/"+zone+"/settings"] = body(read("settings-" + file + ".json")[0])
 	}
+	for file, tunnel := range map[string]string{"shop-prod": cloudflareFixtureTunnel, "old-lab": cloudflareFixtureTunnelLocal} {
+		a.routes[acct+"/cfd_tunnel/"+tunnel+"/configurations"] = body(read("tunnel-routes-" + file + ".json")[0])
+	}
+	for _, bucket := range []string{"shop-assets", "shop-logs"} {
+		for _, kind := range []string{"managed", "custom"} {
+			a.routes[acct+"/r2/buckets/"+bucket+"/domains/"+kind] = body(read("r2-domains-" + kind + "-" + bucket + ".json")[0])
+		}
+	}
 	// example.net has no entry point: its three requests are not found.
 	for _, ruleset := range read("rulesets-example-com.json") {
 		phase := ruleset.(map[string]any)["result"].(map[string]any)["phase"].(string)
@@ -413,6 +424,8 @@ func TestCloudflarePackLive(t *testing.T) {
 		{"cloudflare-tunnels", account, 2, 0},
 		{"cloudflare-access-apps", account, 5, 0},
 		{"cloudflare-r2-buckets", account, 2, 0},
+		{"cloudflare-tunnel-routes", account, 3, 0},
+		{"cloudflare-r2-domains", account, 4, 0},
 	} {
 		t.Run(tc.model, func(t *testing.T) {
 			api.set("/unused", "")
@@ -442,6 +455,17 @@ func TestCloudflarePackLive(t *testing.T) {
 		res, err = run("cloudflare-r2-buckets")
 		require.NoError(t, err)
 		require.Equal(t, cloudflareFixtureAccount, res.Records[1].(map[string]any)["account_id"], "the bucket of the second page")
+
+		// each.sub: one configuration request per tunnel, one input per account.
+		res, err = run("cloudflare-tunnel-routes")
+		require.NoError(t, err)
+		require.Len(t, res.InputRecords[0], 3)
+		require.Equal(t, cloudflareFixtureTunnel, res.InputRecords[0][0].(map[string]any)["tunnel_id"])
+		require.Contains(t, api.seen(), "GET /client/v4/accounts/"+cloudflareFixtureAccount+"/cfd_tunnel/"+cloudflareFixtureTunnelLocal+"/configurations Bearer tok-cloudflare-test")
+		res, err = run("cloudflare-r2-domains")
+		require.NoError(t, err)
+		require.Equal(t, 5, res.Runs, "one bucket listing, two requests for each of two buckets")
+		require.Equal(t, "shop-logs", res.Records[3].(map[string]any)["bucket"], "the bucket of the second page")
 	})
 
 	// An account without the product answers 403 with an error that says
@@ -452,6 +476,9 @@ func TestCloudflarePackLive(t *testing.T) {
 			{"cloudflare-access-apps", acct + "/access/apps?page=1&per_page=1000",
 				`{"code": 9999, "message": "access.api.error.not_enabled: Access is not enabled."}`},
 			{"cloudflare-r2-buckets", acct + "/r2/buckets?per_page=1000",
+				`{"code": 10042, "message": "Please enable R2 through the Cloudflare Dashboard."}`},
+			// The bucket listing of each.sub, too.
+			{"cloudflare-r2-domains", acct + "/r2/buckets?per_page=1000",
 				`{"code": 10042, "message": "Please enable R2 through the Cloudflare Dashboard."}`},
 		} {
 			original := api.routes[tc.path]

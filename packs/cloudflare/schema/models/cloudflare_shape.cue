@@ -151,3 +151,45 @@ _cloudflareR2BucketTransform: {
 		jurisdiction: *in.jurisdiction | "default"
 	}
 }
+
+// in is the response of /accounts/<account>/cfd_tunnel/<tunnel>/configurations:
+// result.config.ingress lists the routes, in order. A tunnel without a
+// remote configuration has none. account_id and tunnel_id are set by the
+// run.
+_cloudflareTunnelRouteTransform: {
+	in: _
+	out: [for i, r in *in.result.config.ingress | [] {
+		(_cloudflareKeep & {_src: r, _fields: ["hostname", "path", "service"]}).out
+		index: i
+		let host = *(r.hostname & string) | ""
+		let path = *(r.path & string) | ""
+		if host == "" {name: "catch-all"}
+		if host != "" && path == "" {name: host}
+		if host != "" && path != "" {name: "\(host) \(path)"}
+	}]
+}
+
+// in is the response of /accounts/<account>/r2/buckets/<bucket>/domains/managed:
+// result is the r2.dev domain. account_id and bucket are set by the run.
+_cloudflareR2ManagedDomainTransform: {
+	in: _
+	out: {
+		(_cloudflareKeep & {_src: in.result, _fields: ["domain", "enabled"]}).out
+		kind: "managed"
+	}
+}
+
+// in is the response of .../domains/custom: result.domains lists the custom
+// domains. account_id and bucket are set by the run.
+_cloudflareR2CustomDomainTransform: {
+	in: _
+	out: [for d in *in.result.domains | [] {
+		(_cloudflareKeep & {_src: d, _fields: ["domain", "enabled"]}).out
+		kind: "custom"
+		if (d.status.ownership & string) != _|_ {ownership_status: d.status.ownership}
+		if (d.status.ssl & string) != _|_ {ssl_status: d.status.ssl}
+		if (d.minTLS & string) != _|_ {min_tls: d.minTLS}
+		if (d.zoneId & string) != _|_ {zone_id: d.zoneId}
+		if (d.zoneName & string) != _|_ {zone_name: d.zoneName}
+	}]
+}
