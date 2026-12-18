@@ -110,3 +110,42 @@ _#CloudflareFixture: {
 		}]
 	}
 }
+
+// The fixture tunnels and R2 buckets, by fixture file name.
+_cloudflareFixtureTunnels: {
+	"shop-prod": "00000000-0000-4000-8000-0000000000e1"
+	"old-lab":   "00000000-0000-4000-8000-0000000000e2"
+}
+_cloudflareFixtureBuckets: ["shop-assets", "shop-logs"]
+
+// One file per tunnel: its configurations response.
+#CloudflareFixtureTunnelRoutes: sm.#SystemModel & {
+	name: "cloudflare-fixture-tunnel-routes"
+	observation: {scope: "fixture/cloudflare/tunnel-routes", complete: true}
+	populate: sm.#CommandObserve & {
+		schema: "cloudflare.#TunnelRoute"
+		runs: [for file, id in _cloudflareFixtureTunnels {
+			argv: ["cat", "../../populators/cloudflare/tunnel-routes-\(file).json"]
+			set: {account_id: _cloudflareFixtureAccount, tunnel_id: id}
+			transform: _cloudflareTunnelRouteTransform
+		}]
+	}
+}
+
+// Two files per bucket: its managed (r2.dev) and custom domains responses.
+_cloudflareFixtureR2DomainTransforms: {
+	managed: _cloudflareR2ManagedDomainTransform
+	custom:  _cloudflareR2CustomDomainTransform
+}
+#CloudflareFixtureR2Domains: sm.#SystemModel & {
+	name: "cloudflare-fixture-r2-domains"
+	observation: {scope: "fixture/cloudflare/r2-domains", complete: true}
+	populate: sm.#CommandObserve & {
+		schema: "cloudflare.#R2BucketDomain"
+		runs: [for b in _cloudflareFixtureBuckets for kind, tr in _cloudflareFixtureR2DomainTransforms {
+			argv: ["cat", "../../populators/cloudflare/r2-domains-\(kind)-\(b).json"]
+			set: {account_id: _cloudflareFixtureAccount, bucket: b}
+			transform: tr
+		}]
+	}
+}

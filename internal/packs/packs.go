@@ -34,7 +34,7 @@ var all = []Pack{
 	{Name: "pulumi", Summary: "Pulumi Cloud stacks and their latest update, read with GET requests behind a read-only token guard; fixture collectors", files: pulumipack.Files},
 	{Name: "k8s", Summary: "Kubernetes cluster record of kubectl's current context, linked to the GKE cluster the GCP pack sees; fixture collector", files: k8spack.Files},
 	{Name: "argocd", Summary: "Argo CD Applications and ApplicationSets read with kubectl, with Helm values redacted; deploy edges to clusters and workloads; fixture collectors", files: argocdpack.Files},
-	{Name: "cloudflare", Summary: "Cloudflare accounts, zones, DNS records, zone settings, WAF rulesets, tunnels, Access applications and R2 buckets, read with GET requests; posture checks; fixture collectors", files: cloudflarepack.Files},
+	{Name: "cloudflare", Summary: "Cloudflare accounts, zones, DNS records, zone settings, WAF rulesets, tunnels and their routes, Access applications, R2 buckets and their public domains, read with GET requests; posture checks; fixture collectors", files: cloudflarepack.Files},
 }
 
 // List returns every pack in display order.
