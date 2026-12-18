@@ -4,6 +4,15 @@ Living document tracking what is built and what comes next.
 
 ## What's Built
 
+### Export rows: a summary that fails to evaluate warns (2026-12-18)
+
+`pudl export rows` dropped a `shape.summary` that referred to a missing
+field and printed nothing. Now every summary that fails to evaluate gives
+a warning on stderr with the export name, its file and the CUE error. The
+document is still written with every row. `rowexport.Document.SummaryErr`
+holds the error. See `implog/S-7a47-export-summary-warning.md`
+(`pudl-0ca9`).
+
 ### CUE library upgraded to v0.18.1 (2026-12-18)
 
 pudl now builds against `cuelang.org/go v0.18.1` (was v0.16.0). From
