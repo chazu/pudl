@@ -14,6 +14,15 @@ Applications. The same transforms shape the items, so a record from the
 API equals the kubectl record of the same object. See
 `implog/2026_12_18_argocd_api_collectors.md`. This is `pudl-avqx.10`.
 
+### GCP graph: load balancing chain edges (2026-12-18)
+
+`pudl-q4v.22`: the GCP pack's graph follows a load balancer from the
+forwarding rule (`forwards_to`, `in_network`) to its proxy (`uses_url_map`,
+`presents_certificate`, `uses_ssl_policy`), URL map (`maps_to`) and backend
+service (`routes_to`, `uses_health_check`, `filtered_by`). A serverless NEG
+`routes_to` its Cloud Run service in its own region. See
+`implog/2026_12_18_gcp_lb_graph.md`.
+
 ### Cloudflare pack: tunnel routes and R2 public domains (2026-12-18)
 
 `#HTTPObserve` has a second level of inputs: `each.sub` lists the

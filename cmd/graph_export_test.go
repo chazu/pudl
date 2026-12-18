@@ -343,6 +343,7 @@ func TestGraphExportGCPPack(t *testing.T) {
 		"//iam.googleapis.com/projects/example-project/serviceAccounts/ops@example-project.iam.gserviceaccount.com -> ops@example-project.iam.gserviceaccount.com",
 	}, l.edges("grants_on"), "a service account's policy names it by email, as Cloud Asset Inventory does; the pack collects no project record")
 	requireGCPHierarchyEdges(t, g, l)
+	requireGCPLoadBalancingEdges(t, l)
 
 	require.NotEmpty(t, subnetEdges)
 	for _, e := range subnetEdges {
