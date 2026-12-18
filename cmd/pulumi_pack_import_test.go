@@ -259,15 +259,16 @@ func TestPulumiImportExportOverFixtures(t *testing.T) {
 	}
 
 	// Every resource in the network that the prod stack manages gets its
-	// hint, managed or not. Three of them are unmanaged subnets.
-	requireQuery(t, 10, "iac_stack_hint", `"stack":"`+prod+`","via":"in_network"`)
-	requireQuery(t, 3, "pulumi_import_row", `"via":"in_network"`, "stack="+prod)
+	// hint, managed or not. Three of them are unmanaged subnets, and one an
+	// unmanaged forwarding rule.
+	requireQuery(t, 11, "iac_stack_hint", `"stack":"`+prod+`","via":"in_network"`)
+	requireQuery(t, 4, "pulumi_import_row", `"via":"in_network"`, "stack="+prod)
 
 	r, names := export("all.json")
 	require.NoError(t, r.Err, r.Stderr)
 	assert.Len(t, names, 17)
 	assert.Contains(t, r.Stdout, "17 resource(s) in the file.")
-	assert.Contains(t, r.Stdout, "  "+prod+": 3\n    app (in_network)\n    gke-nodes (in_network)\n    gke-secure (in_network)\n  no hint: 14\n")
+	assert.Contains(t, r.Stdout, "  "+prod+": 4\n    internal-api-fr (in_network)\n    app (in_network)\n    gke-nodes (in_network)\n    gke-secure (in_network)\n  no hint: 13\n")
 	assert.Contains(t, r.Stdout, "change its get call into a declaration:\n  "+prod+": shared\n")
 	assert.Contains(t, r.Stdout, "run `pulumi preview` on the target stack")
 	assert.Regexp(t, `Next: pulumi import --file \S+all\.json --stack <stack>`, r.Stdout)
@@ -275,10 +276,10 @@ func TestPulumiImportExportOverFixtures(t *testing.T) {
 
 	r, names = export("prod.json", "stack="+prod)
 	require.NoError(t, r.Err, r.Stderr)
-	assert.Equal(t, []string{"app", "gke-nodes", "gke-secure"}, names)
+	assert.Equal(t, []string{"internal-api-fr", "app", "gke-nodes", "gke-secure"}, names)
 	r, names = export("no-hint.json", "stack=")
 	require.NoError(t, r.Err, r.Stderr)
-	assert.Len(t, names, 14)
+	assert.Len(t, names, 13)
 	r, names = export("subnets.json", "schema=gcp.#Subnetwork")
 	require.NoError(t, r.Err, r.Stderr)
 	assert.Len(t, names, 3)

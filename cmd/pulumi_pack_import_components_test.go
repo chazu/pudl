@@ -137,8 +137,8 @@ func TestPulumiImportIntoComponentsOverFixtures(t *testing.T) {
 	// Every resource in the network has the hint, managed or not. The
 	// stack's root resource is the parent of the other managed resources,
 	// and it is no component.
-	requireQuery(t, 11, "iac_component_hint", `"stack":"`+prod+`"`, "component_urn="+component)
-	requireQuery(t, 11, "iac_component_hint", "")
+	requireQuery(t, 12, "iac_component_hint", `"stack":"`+prod+`"`, "component_urn="+component)
+	requireQuery(t, 12, "iac_component_hint", "")
 
 	out := filepath.Join(t.TempDir(), "children.json")
 	r := runCLI(t, "export", "rows", pulumiIntoComponents, "stack="+prod, "--out", out)
@@ -147,13 +147,13 @@ func TestPulumiImportIntoComponentsOverFixtures(t *testing.T) {
 	require.NoError(t, err)
 	file := decodePulumiImportFile(t, doc)
 	assert.Equal(t, map[string]string{"core-subnets__parent": component}, file.NameTable)
-	require.Len(t, file.Resources, 3)
+	require.Len(t, file.Resources, 4)
 	for _, res := range file.Resources {
 		require.NotNil(t, res.Parent, res.Name)
 		assert.Equal(t, "core-subnets__parent", *res.Parent)
 	}
-	assert.Contains(t, r.Stdout, "3 resource(s) in the file. 3 have a parent")
-	assert.Contains(t, r.Stdout, "  core-subnets__parent: "+component+" (stack "+prod+"): 3\n    app\n    gke-nodes\n    gke-secure\n")
+	assert.Contains(t, r.Stdout, "4 resource(s) in the file. 4 have a parent")
+	assert.Contains(t, r.Stdout, "  core-subnets__parent: "+component+" (stack "+prod+"): 4\n    internal-api-fr\n    app\n    gke-nodes\n    gke-secure\n")
 	assert.Contains(t, r.Stdout, "--generate-code=false")
 
 	// Resources with no stack hint have no component hint: the file is flat.
@@ -162,7 +162,7 @@ func TestPulumiImportIntoComponentsOverFixtures(t *testing.T) {
 	require.NoError(t, r.Err, r.Stderr)
 	doc, err = os.ReadFile(out)
 	require.NoError(t, err)
-	assert.Len(t, requirePulumiImportFile(t, doc), 13)
+	assert.Len(t, requirePulumiImportFile(t, doc), 12)
 
 	// The flat export sets no parent, whatever the hints are.
 	out = filepath.Join(t.TempDir(), "default.json")
@@ -170,5 +170,5 @@ func TestPulumiImportIntoComponentsOverFixtures(t *testing.T) {
 	require.NoError(t, r.Err, r.Stderr)
 	doc, err = os.ReadFile(out)
 	require.NoError(t, err)
-	assert.Len(t, requirePulumiImportFile(t, doc), 3)
+	assert.Len(t, requirePulumiImportFile(t, doc), 4)
 }

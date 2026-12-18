@@ -26,6 +26,12 @@ package gcp
 			"metadata.annotations.\"serving.knative.dev/creator\"",
 			"metadata.annotations.\"serving.knative.dev/lastModifier\"",
 		]
+		// A serverless NEG names a service by project, region and name.
+		facts: gcp_run_service: args: {
+			project: "project"
+			region:  "metadata.labels.\"cloud.googleapis.com/location\""
+			name:    "metadata.name"
+		}
 		// The service account revisions run as; absent means the Compute
 		// Engine default account.
 		facts: gcp_run_service_sa: args: email: "spec.template.spec.serviceAccountName"
