@@ -190,15 +190,18 @@ facts.
 ```
 
 - `kind` names a space of real resources, independent of provider, as dotted
-  lower-case words. pudl declares `k8s.cluster`, `k8s.object` and
+  lower-case words. pudl declares `k8s.cluster`, `k8s.object`,
   `git.repo` (a git repository, keyed by its normalized URL as the Argo CD
-  pack's `_argocdRepoID` computes it); declare
+  pack's `_argocdRepoID` computes it) and `cloud.vm` (a GCE or EC2 VM,
+  which a Kubernetes Node names in `spec.providerID`); declare
   others with `same_resource_kind` facts in a rule file
   ([datalog](datalog.md#shared-identity-same_resource)).
-- `key` maps part names to a field path or `{path, trim_prefix?,
+- `key` maps part names to a field path or `{path, match?, trim_prefix?,
   last_segment?, prepend?}`, as in [`graph`](#graph). Records whose kind and
   every key part are equal are linked. One part may contain `[*]`: each
-  element is its own key.
+  element is its own key. `match` splits one field into several parts:
+  `k8s.#Node` reads project, zone and name from
+  `gce://project/zone/name` with three patterns.
 - A part that is missing, empty or not a scalar yields no key, so absent data
   never links.
 - List several keys for one kind when a resource answers to several names
@@ -291,9 +294,11 @@ graph: {
 
 `pudl graph export` reads this block to label each resource and resolve
 relationships to it. Every key is optional. A value is a field path, or
-`{path, trim_prefix?, last_segment?, prepend?}` (`prepend` adds text after
-trimming, e.g. `serviceAccount:` to match how IAM bindings name a service
-account). Wildcards are not allowed.
+`{path, match?, trim_prefix?, last_segment?, prepend?}`. `match` is a
+regular expression with one capture group: the value is the group's text,
+and a value that does not match yields nothing. Trimming applies after
+`match`. `prepend` adds text after trimming, e.g. `serviceAccount:` to
+match how IAM bindings name a service account. Wildcards are not allowed.
 
 | Key | Meaning |
 | --- | --- |

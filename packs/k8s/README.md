@@ -195,8 +195,13 @@ to the GKE record and this pack's edge then are the same edge.
 `cmd/k8s_pack_graph_test.go` checks this with both packs' fixtures.
 
 Not drawn: a Namespace does not contain its objects (pudl has no built-in
-`in_namespace` edge type), and Nodes do not link to their VMs yet
-(`pudl-0qh`).
+`in_namespace` edge type).
+
+A Node and its VM are one node (kind `cloud.vm`): `spec.providerID`
+`gce://project/zone/name` names a `gcp.#ComputeInstance` (GCP pack), and
+`aws:///zone/i-...` names an `aws.#EC2Instance` (AWS pack). A Node on
+another provider links to no VM. `cmd/k8s_pack_node_vm_test.go` checks
+this.
 
 ## Checks
 

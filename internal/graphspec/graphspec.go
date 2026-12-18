@@ -2,9 +2,11 @@
 // record of the type is labelled in the resource graph (name, account,
 // region, zone) and which values other records use to refer to it (refs).
 //
-// Each value is a field path, or {path, trim_prefix?, last_segment?, prepend?}
-// (prepend is added after trimming, e.g. "serviceAccount:" to match how IAM
-// bindings name a service account):
+// Each value is a field path, or {path, match?, trim_prefix?, last_segment?,
+// prepend?}. match is a regular expression with one capture group: the
+// value is the group's text, and a value that does not match yields
+// nothing. Trimming applies after match, and prepend is added after trimming
+// (e.g. "serviceAccount:" to match how IAM bindings name a service account):
 //
 //	graph: {
 //		name:    "name"
@@ -27,6 +29,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -35,7 +38,9 @@ import (
 
 // Value reads one string from a record.
 type Value struct {
-	Path        fieldpath.Path
+	Path fieldpath.Path
+	// Match, when set, keeps only the text of its one capture group.
+	Match       *regexp.Regexp
 	TrimPrefix  string
 	LastSegment bool
 	Prepend     string
@@ -73,6 +78,7 @@ type rawSpec struct {
 
 type rawValue struct {
 	Path        string `json:"path"`
+	Match       string `json:"match"`
 	TrimPrefix  string `json:"trim_prefix"`
 	LastSegment bool   `json:"last_segment"`
 	Prepend     string `json:"prepend"`
@@ -127,8 +133,8 @@ func parseValue(raw json.RawMessage) (Value, error) {
 	return ParseValue(raw, false)
 }
 
-// ParseValue decodes one value: a field path, or {path, trim_prefix?,
-// last_segment?, prepend?}. wildcards permits a [*] in the path, for callers
+// ParseValue decodes one value: a field path, or {path, match?,
+// trim_prefix?, last_segment?, prepend?}. wildcards permits a [*] in the path, for callers
 // that fan out over it themselves (see Value.Apply).
 func ParseValue(raw json.RawMessage, wildcards bool) (Value, error) {
 	var rv rawValue
@@ -136,7 +142,7 @@ func ParseValue(raw json.RawMessage, wildcards bool) (Value, error) {
 	if err := json.Unmarshal(raw, &s); err == nil {
 		rv.Path = s
 	} else if err := decodeStrict(raw, &rv); err != nil {
-		return Value{}, fmt.Errorf("want a field path or {path, trim_prefix?, last_segment?, prepend?}: %w", err)
+		return Value{}, fmt.Errorf("want a field path or {path, match?, trim_prefix?, last_segment?, prepend?}: %w", err)
 	}
 	if rv.Path == "" {
 		return Value{}, fmt.Errorf("path is required")
@@ -148,7 +154,18 @@ func ParseValue(raw json.RawMessage, wildcards bool) (Value, error) {
 	if p.HasWildcard() && !wildcards {
 		return Value{}, fmt.Errorf("path %q: wildcards are not allowed", rv.Path)
 	}
-	return Value{Path: p, TrimPrefix: rv.TrimPrefix, LastSegment: rv.LastSegment, Prepend: rv.Prepend}, nil
+	v := Value{Path: p, TrimPrefix: rv.TrimPrefix, LastSegment: rv.LastSegment, Prepend: rv.Prepend}
+	if rv.Match != "" {
+		re, err := regexp.Compile(rv.Match)
+		if err != nil {
+			return Value{}, fmt.Errorf("match: %w", err)
+		}
+		if re.NumSubexp() != 1 {
+			return Value{}, fmt.Errorf("match %q: want one capture group, got %d", rv.Match, re.NumSubexp())
+		}
+		v.Match = re
+	}
+	return v, nil
 }
 
 func decodeStrict(raw json.RawMessage, v any) error {
@@ -172,6 +189,13 @@ func (v Value) Apply(raw any) (string, bool) {
 	s, ok := Scalar(raw)
 	if !ok {
 		return "", false
+	}
+	if v.Match != nil {
+		m := v.Match.FindStringSubmatch(s)
+		if m == nil {
+			return "", false
+		}
+		s = m[1]
 	}
 	s = strings.TrimPrefix(s, v.TrimPrefix)
 	if v.LastSegment {
