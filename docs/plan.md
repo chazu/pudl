@@ -4,6 +4,20 @@ Living document tracking what is built and what comes next.
 
 ## What's Built
 
+### CUE library upgraded to v0.18.1 (2026-12-18)
+
+pudl now builds against `cuelang.org/go v0.18.1` (was v0.16.0). From
+language version v0.18.0 on, a struct that embeds a definition is closed
+to that definition's fields. `#CommandObserve` embedded `#CommandSource`
+and declared `schema` and `fallback` next to it, so a model compiled at
+the current language version (as `CompileString` does) rejected them.
+`#CommandObserve` now embeds the open `_commandSource`, and
+`#CommandSource` is defined from it. Workspace `cue.mod/module.cue` files
+stay at `language: version: "v0.16.0"`: a raise to v0.18.0 changes how
+user and pack schemas close, and is a separate migration. The
+`cue.Value.Context` deprecation (v0.17) has a lint exclusion until the
+call sites move to their own contexts.
+
 ### Pulumi and Cloudflare packs: Cloudflare in IaC coverage and the import file (2026-12-03)
 
 Zones, DNS records, rulesets, tunnels and Access applications of the

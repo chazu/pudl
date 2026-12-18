@@ -274,7 +274,7 @@ After import, data can be:
 
 - **Go 1.26.10** -- core application
 - **Cobra** -- CLI framework
-- **CUE** (`cuelang.org/go v0.16`) -- schema definition, validation, unification
+- **CUE** (`cuelang.org/go v0.18`) -- schema definition, validation, unification
 - **SQLite** (`modernc.org/sqlite`, pure Go) -- catalog database
 - **Bubbletea + Bubbles + Lipgloss** -- interactive TUI (`pudl list --fancy`)
 - **yaml.v3** -- YAML config and data parsing

@@ -100,7 +100,9 @@ package systemmodel
 // {"_schema": "git.repository", ...}) to route it. The quote matters in CUE —
 // a bare _schema is a hidden field and is dropped from JSON.
 #CommandObserve: {
-	#CommandSource
+	// Embed the open _commandSource, not #CommandSource: from CUE language
+	// v0.18.0 on, embedding a definition closes this struct to its fields.
+	_commandSource
 	// schema routes every record like strict `pudl import --schema`.
 	// allow_schema_fallback explicitly permits exploratory base/catchall fallback.
 	schema?:                string
@@ -130,7 +132,8 @@ package systemmodel
 
 // #CommandSource — the runs of a populate or of its fallback, and how they
 // fan out and fail.
-#CommandSource: {
+#CommandSource: _commandSource
+_commandSource: {
 	runs: [#CommandRun, ...#CommandRun]
 	// timeout applies to each run and to each's command (Go duration).
 	timeout?:   string
