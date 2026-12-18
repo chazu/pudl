@@ -104,7 +104,9 @@ func (c *CatalogDB) PruneObserveSnapshotsContext(ctx context.Context, opts Prune
 				if err != nil {
 					return err
 				}
-				orphanPaths = append(orphanPaths, paths...)
+				for _, path := range paths {
+					orphanPaths = append(orphanPaths, fromStoredPath(c.root, path))
+				}
 			}
 			return nil
 		})
@@ -267,7 +269,7 @@ func (c *CatalogDB) itemCitedOutside(itemID string, doomed map[string]bool) (boo
 }
 
 // deleteSnapshotIn removes one snapshot and returns the stored paths of the
-// records it orphaned.
+// records it orphaned, in stored form (see catalog_paths.go).
 func deleteSnapshotIn(q dbtx, snapshotID string) ([]string, error) {
 	// Preserve just enough history to distinguish a pruned earlier observation
 	// from a model that never had a baseline.

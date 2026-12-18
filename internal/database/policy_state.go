@@ -164,15 +164,15 @@ func (t *CatalogTx) ScopeLeavers(scope, snapshotID string) ([]PolicyState, error
 // imported entry. Observations that deduplicate to an older entry are
 // therefore not mistaken for the newest import.
 func (t *CatalogTx) CurrentResourceEntries() ([]CatalogEntry, error) {
-	return currentResourceEntriesIn(t.q)
+	return currentResourceEntriesIn(t.q, t.root)
 }
 
 // CurrentResourceEntries is the read-only form.
 func (c *CatalogDB) CurrentResourceEntries() ([]CatalogEntry, error) {
-	return currentResourceEntriesIn(c.db)
+	return currentResourceEntriesIn(c.db, c.root)
 }
 
-func currentResourceEntriesIn(q dbtx) ([]CatalogEntry, error) {
+func currentResourceEntriesIn(q dbtx, root string) ([]CatalogEntry, error) {
 	const resolved = `resource_id IS NOT NULL AND identity_json IS NOT NULL AND identity_json != ''`
 	rows, err := q.Query(`SELECT ` + entrySelect("catalog_entries") + ` FROM catalog_entries WHERE rowid IN (
 			SELECT (SELECT e.rowid FROM catalog_entries e WHERE e.resource_id = r.resource_id AND e.` + resolved + `
@@ -188,7 +188,7 @@ func currentResourceEntriesIn(q dbtx) ([]CatalogEntry, error) {
 	defer rows.Close()
 	var out []CatalogEntry
 	for rows.Next() {
-		entry, err := scanEntry(rows)
+		entry, err := scanEntry(rows, root)
 		if err != nil {
 			return nil, err
 		}

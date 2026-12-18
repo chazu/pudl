@@ -56,8 +56,8 @@ multiple processes first open or upgrade the same catalog.
 ```sql
 catalog_entries (
     id                TEXT PRIMARY KEY,  -- SHA256 content hash (hex)
-    stored_path       TEXT,              -- Path to raw data file
-    metadata_path     TEXT,              -- Path to metadata sidecar
+    stored_path       TEXT,              -- Raw data file, relative to the pudl root
+    metadata_path     TEXT,              -- Metadata sidecar, relative to the pudl root
     import_timestamp  DATETIME,
     format            TEXT,              -- json, yaml, csv, ndjson
     origin            TEXT,              -- Data source identifier

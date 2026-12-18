@@ -21,6 +21,8 @@ import (
 type CatalogDB struct {
 	db        *sql.DB
 	configDir string
+	// root is the absolute workspace root. Stored paths are relative to it.
+	root string
 }
 
 // CatalogEntry represents an entry in the catalog database
@@ -87,6 +89,7 @@ type QueryResult struct {
 func NewCatalogDB(configDir string) (*CatalogDB, error) {
 	db := &CatalogDB{
 		configDir: configDir,
+		root:      absoluteRoot(configDir),
 	}
 
 	if err := db.initialize(); err != nil {
@@ -100,6 +103,13 @@ func NewCatalogDB(configDir string) (*CatalogDB, error) {
 // running migrations, rebuilding views, or performing backfills. It is intended
 // for plan-only operations whose contract permits catalog reads but no writes.
 func OpenCatalogDBReadOnly(configDir string) (*CatalogDB, error) {
+	return OpenCatalogDBReadOnlyWithRoot(configDir, configDir)
+}
+
+// OpenCatalogDBReadOnlyWithRoot is OpenCatalogDBReadOnly for a catalog file
+// that is not in its workspace, such as a bundle's staged copy. The catalog
+// file is under configDir, and stored paths resolve against root.
+func OpenCatalogDBReadOnlyWithRoot(configDir, root string) (*CatalogDB, error) {
 	dbPath := filepath.Join(configDir, "data", "sqlite", "catalog.db")
 	if _, err := os.Stat(dbPath); err != nil {
 		return nil, fmt.Errorf("open read-only catalog: %w", err)
@@ -117,7 +127,7 @@ func OpenCatalogDBReadOnly(configDir string) (*CatalogDB, error) {
 		sqlDB.Close()
 		return nil, fmt.Errorf("open read-only catalog: %w", err)
 	}
-	return &CatalogDB{db: sqlDB, configDir: configDir}, nil
+	return &CatalogDB{db: sqlDB, configDir: configDir, root: absoluteRoot(root)}, nil
 }
 
 // initialize sets up the database connection and creates tables if needed
@@ -212,14 +222,14 @@ func formatCatalogTime(t time.Time) string {
 
 // AddEntry adds a new entry to the catalog.
 func (c *CatalogDB) AddEntry(entry CatalogEntry) error {
-	return addEntryIn(c.db, entry)
+	return addEntryIn(c.db, c.root, entry)
 }
 
 // addEntryIn is the executor-parameterized form of AddEntry: the same insert,
 // run either standalone or inside a CatalogTx. When the entry is a collection
 // item its membership row is written too, and inside a transaction the pair
 // commits or rolls back together.
-func addEntryIn(q dbtx, entry CatalogEntry) error {
+func addEntryIn(q dbtx, root string, entry CatalogEntry) error {
 	// Normalize schema name to canonical format before storing
 	entry.Schema = schemaname.Normalize(entry.Schema)
 
@@ -266,7 +276,7 @@ func addEntryIn(q dbtx, entry CatalogEntry) error {
 	}
 
 	_, err := q.Exec(insertSQL,
-		entry.ID, entry.StoredPath, entry.MetadataPath, formatCatalogTime(entry.ImportTimestamp),
+		entry.ID, toStoredPath(root, entry.StoredPath), toStoredPath(root, entry.MetadataPath), formatCatalogTime(entry.ImportTimestamp),
 		entry.Format, entry.Origin, entry.Schema, entry.Confidence,
 		entry.RecordCount, entry.SizeBytes,
 		entry.CollectionType, entry.ItemID, entry.ResourceID, entry.ContentHash,
@@ -301,13 +311,13 @@ func (c *CatalogDB) EntryExists(id string) (bool, error) {
 
 // GetEntry retrieves a specific entry by ID
 func (c *CatalogDB) GetEntry(id string) (*CatalogEntry, error) {
-	return getEntryIn(c.db, id)
+	return getEntryIn(c.db, c.root, id)
 }
 
 // getEntryIn is the executor-parameterized form of GetEntry.
-func getEntryIn(q dbtx, id string) (*CatalogEntry, error) {
+func getEntryIn(q dbtx, root string, id string) (*CatalogEntry, error) {
 	entry, err := scanEntry(q.QueryRow(
-		`SELECT `+entrySelect("catalog_entries")+` FROM catalog_entries WHERE id = ?`, id))
+		`SELECT `+entrySelect("catalog_entries")+` FROM catalog_entries WHERE id = ?`, id), root)
 	if err == sql.ErrNoRows {
 		return nil, errors.WrapError(errors.ErrCodeNotFound, fmt.Sprintf("Catalog entry not found: %s", id), nil)
 	}
@@ -344,7 +354,7 @@ func (c *CatalogDB) GetEntryByProquint(proquint string) (*CatalogEntry, error) {
 
 	var entries []CatalogEntry
 	for rows.Next() {
-		entry, err := scanEntry(rows)
+		entry, err := scanEntry(rows, c.root)
 		if err != nil {
 			return nil, errors.WrapError(errors.ErrCodeDatabaseError, "Failed to scan entry", err)
 		}
@@ -437,7 +447,7 @@ func (c *CatalogDB) QueryEntriesContext(ctx context.Context, filters FilterOptio
 	// Scan results
 	var entries []CatalogEntry
 	for rows.Next() {
-		entry, err := scanEntry(rows)
+		entry, err := scanEntry(rows, c.root)
 		if err != nil {
 			return nil, errors.WrapError(errors.ErrCodeDatabaseError, "Failed to scan catalog entry", err)
 		}
@@ -538,7 +548,7 @@ func (c *CatalogDB) GetCollectionItems(collectionID string) ([]CatalogEntry, err
 
 	var items []CatalogEntry
 	for rows.Next() {
-		entry, err := scanEntry(rows)
+		entry, err := scanEntry(rows, c.root)
 		if err != nil {
 			return nil, errors.WrapError(errors.ErrCodeDatabaseError, "Failed to scan collection item", err)
 		}
@@ -559,7 +569,7 @@ func (c *CatalogDB) GetCollectionByID(collectionID string) (*CatalogEntry, error
 	FROM catalog_entries
 	WHERE id = ? AND collection_type = 'collection'`
 
-	entry, err := scanEntry(c.db.QueryRow(selectSQL, collectionID))
+	entry, err := scanEntry(c.db.QueryRow(selectSQL, collectionID), c.root)
 	if err == sql.ErrNoRows {
 		return nil, errors.WrapError(errors.ErrCodeNotFound, fmt.Sprintf("Collection not found: %s", collectionID), nil)
 	}
@@ -587,7 +597,7 @@ func (c *CatalogDB) UpdateEntry(entry CatalogEntry) error {
 	entry.UpdatedAt = time.Now()
 
 	result, err := c.db.Exec(updateSQL,
-		entry.StoredPath, entry.MetadataPath, formatCatalogTime(entry.ImportTimestamp), entry.Format,
+		toStoredPath(c.root, entry.StoredPath), toStoredPath(c.root, entry.MetadataPath), formatCatalogTime(entry.ImportTimestamp), entry.Format,
 		entry.Origin, entry.Schema, entry.Confidence, entry.RecordCount, entry.SizeBytes,
 		entry.ResourceID, entry.ContentHash, entry.IdentityJSON, entry.Version,
 		entry.EntryType, entry.Target, entry.RunID, entry.Tags,

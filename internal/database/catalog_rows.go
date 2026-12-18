@@ -91,7 +91,8 @@ type rowScanner interface {
 }
 
 // scanEntry maps one catalog_entries row selected with entrySelect/entrySelectVia.
-func scanEntry(row rowScanner) (*CatalogEntry, error) {
+// root is the workspace root; scanEntry resolves the stored paths against it.
+func scanEntry(row rowScanner, root string) (*CatalogEntry, error) {
 	var entry CatalogEntry
 	err := row.Scan(
 		&entry.ID, &entry.StoredPath, &entry.MetadataPath, &entry.ImportTimestamp,
@@ -103,6 +104,7 @@ func scanEntry(row rowScanner) (*CatalogEntry, error) {
 	if err != nil {
 		return nil, err
 	}
+	resolveEntryPaths(root, &entry)
 	if entry.Status != nil {
 		status := readStatus(*entry.Status)
 		entry.Status = &status
@@ -112,8 +114,8 @@ func scanEntry(row rowScanner) (*CatalogEntry, error) {
 
 // scanOptionalEntry maps a single-row read where "no such row" is a normal
 // answer rather than a failure, returning (nil, nil) for it.
-func scanOptionalEntry(row rowScanner) (*CatalogEntry, error) {
-	entry, err := scanEntry(row)
+func scanOptionalEntry(row rowScanner, root string) (*CatalogEntry, error) {
+	entry, err := scanEntry(row, root)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}

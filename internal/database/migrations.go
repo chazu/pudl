@@ -74,6 +74,7 @@ var migrations = []migration{
 	{26, "policy_state", (*CatalogDB).ensurePolicyState},
 	{27, "sensitive_scrub_audit", (*CatalogDB).ensureSensitiveScrubTables},
 	{28, "observation_input", (*CatalogDB).ensureObservationInput},
+	{29, "relative_payload_paths", (*CatalogDB).relativizePayloadPaths},
 }
 
 // ensureMigrationsTable creates the version ledger itself. It is the one step

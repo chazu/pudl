@@ -251,7 +251,7 @@ func projectionOrphansIn(q dbtx) ([]ProjectionState, error) {
 
 // entriesNeedingProjectionIn returns, for resources of the given schemas that
 // have no projection state yet, each resource's most recently imported entry.
-func entriesNeedingProjectionIn(q dbtx, schemas []string) ([]CatalogEntry, error) {
+func entriesNeedingProjectionIn(q dbtx, root string, schemas []string) ([]CatalogEntry, error) {
 	if len(schemas) == 0 {
 		return nil, nil
 	}
@@ -271,7 +271,7 @@ func entriesNeedingProjectionIn(q dbtx, schemas []string) ([]CatalogEntry, error
 	var out []CatalogEntry
 	last := ""
 	for rows.Next() {
-		entry, err := scanEntry(rows)
+		entry, err := scanEntry(rows, root)
 		if err != nil {
 			return nil, err
 		}
@@ -287,8 +287,8 @@ func entriesNeedingProjectionIn(q dbtx, schemas []string) ([]CatalogEntry, error
 func (t *CatalogTx) ProjectionOrphans() ([]ProjectionState, error) { return projectionOrphansIn(t.q) }
 func (c *CatalogDB) ProjectionOrphans() ([]ProjectionState, error) { return projectionOrphansIn(c.db) }
 func (t *CatalogTx) EntriesNeedingProjection(schemas []string) ([]CatalogEntry, error) {
-	return entriesNeedingProjectionIn(t.q, schemas)
+	return entriesNeedingProjectionIn(t.q, t.root, schemas)
 }
 func (c *CatalogDB) EntriesNeedingProjection(schemas []string) ([]CatalogEntry, error) {
-	return entriesNeedingProjectionIn(c.db, schemas)
+	return entriesNeedingProjectionIn(c.db, c.root, schemas)
 }

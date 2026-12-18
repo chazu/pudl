@@ -29,6 +29,7 @@ type ScrubbedEntry struct {
 // projection.Correct).
 func (t *CatalogTx) RekeyScrubbedEntry(s ScrubbedEntry) (bool, error) {
 	now := formatCatalogTime(time.Now())
+	s.StoredPath, s.MetadataPath = toStoredPath(t.root, s.StoredPath), toStoredPath(t.root, s.MetadataPath)
 	if s.NewID == s.OldID {
 		res, err := t.q.Exec(`UPDATE catalog_entries SET content_hash = ?, stored_path = ?, metadata_path = ?,
 			size_bytes = ?, resource_id = COALESCE(?, resource_id), updated_at = ? WHERE id = ? AND content_hash IS ?`,

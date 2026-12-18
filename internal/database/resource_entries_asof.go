@@ -21,7 +21,7 @@ func (c *CatalogDB) ResourceEntriesAsOf(t time.Time) ([]CatalogEntry, error) {
 	defer rows.Close()
 	latest := map[string]CatalogEntry{}
 	for rows.Next() {
-		e, err := scanEntry(rows)
+		e, err := scanEntry(rows, c.root)
 		if err != nil {
 			return nil, err
 		}

@@ -23,7 +23,7 @@ func (c *CatalogDB) GetManifestActions(runID string) ([]CatalogEntry, error) {
 
 	var entries []CatalogEntry
 	for rows.Next() {
-		entry, err := scanEntry(rows)
+		entry, err := scanEntry(rows, c.root)
 		if err != nil {
 			return nil, errors.WrapError(errors.ErrCodeDatabaseError, "Failed to scan manifest action", err)
 		}
@@ -46,7 +46,7 @@ func (c *CatalogDB) GetLatestManifestAction(targetName string) (*CatalogEntry, e
 	ORDER BY import_timestamp DESC
 	LIMIT 1`
 
-	entry, err := scanEntry(c.db.QueryRow(selectSQL, targetName))
+	entry, err := scanEntry(c.db.QueryRow(selectSQL, targetName), c.root)
 	if err == sql.ErrNoRows {
 		return nil, errors.WrapError(errors.ErrCodeNotFound,
 			fmt.Sprintf("No manifest action found for target: %s", targetName), nil)
