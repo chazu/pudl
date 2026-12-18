@@ -1,16 +1,18 @@
 package rules
 
 // Argo CD content pack rules. Relations come from the pack's fact
-// projection (argocd.#Application, argocd.#ApplicationSet), the Kubernetes
-// pack's k8s_cluster, and the GCP pack's gcp_k8s_deployment,
-// gcp_gke_cluster, gcp_gke_cluster_endpoint and gcp_k8s_deployment_argo_app.
+// projection (argocd.#Application, argocd.#ApplicationSet,
+// argocd.#Cluster), the Kubernetes pack's k8s_cluster, and the GCP pack's
+// gcp_k8s_deployment, gcp_gke_cluster, gcp_gke_cluster_endpoint and
+// gcp_k8s_deployment_argo_app.
 // A rule over a pack that is not installed derives nothing.
 
 // argocd_app_target_host — the host of the cluster an Application deploys
 // to. The in-cluster server is the cluster the record came from; any other
 // server is its URL's host (argocd_app_destination_host). A destination
-// given by name has no host: resolving a name needs Argo CD's cluster
-// Secrets, which pudl does not read.
+// given by name is the host of the cluster of that name in the same Argo
+// CD's cluster Secrets (argocd_named_cluster); without the Secrets'
+// records it has none.
 argocd_app_target_host_in_cluster: {
 	head: {rel: "argocd_app_target_host", args: {resource_id: "$R", host: "$H"}}
 	body: [
@@ -21,6 +23,29 @@ argocd_app_target_host_in_cluster: {
 argocd_app_target_host_server: {
 	head: {rel: "argocd_app_target_host", args: {resource_id: "$R", host: "$H"}}
 	body: [{rel: "argocd_app_destination_host", args: {resource_id: "$R", host: "$H"}}]
+}
+argocd_app_target_host_name: {
+	head: {rel: "argocd_app_target_host", args: {resource_id: "$R", host: "$H"}}
+	body: [
+		{rel: "argocd_app", args: {resource_id: "$R", cluster: "$C"}},
+		{rel: "argocd_app_destination", args: {resource_id: "$R", name: "$N"}},
+		{rel: "argocd_named_cluster", args: {cluster: "$C", name: "$N", host: "$H"}},
+	]
+}
+
+// argocd_named_cluster — the host of the cluster a name means to the Argo
+// CD in cluster C, from its cluster Secrets (argocd.#Cluster). A Secret for
+// the in-cluster server means C itself; any other server is its URL's host.
+argocd_named_cluster_in_cluster: {
+	head: {rel: "argocd_named_cluster", args: {cluster: "$C", name: "$N", host: "$C"}}
+	body: [{rel: "argocd_cluster_secret", args: {cluster: "$C", name: "$N", server: "https://kubernetes.default.svc"}}]
+}
+argocd_named_cluster_server: {
+	head: {rel: "argocd_named_cluster", args: {cluster: "$C", name: "$N", host: "$H"}}
+	body: [
+		{rel: "argocd_cluster_secret", args: {resource_id: "$S", cluster: "$C", name: "$N"}},
+		{rel: "argocd_cluster_secret_host", args: {resource_id: "$S", host: "$H"}},
+	]
 }
 
 // argocd_cluster — a cluster record by a host its API server answers on: the
