@@ -236,6 +236,7 @@ func workspaceHealthChecks(pudlDir, schemaPath string) []doctor.HealthCheck {
 			CheckFunc: func() *doctor.CheckResult { return doctor.CheckPudlNamespaceSchemasAt(schemaPath) },
 		},
 		{Name: "Schema Loading", CheckFunc: func() *doctor.CheckResult { return doctor.CheckSchemaLoadingAt(schemaPath) }},
+		{Name: "Pack Settings", CheckFunc: func() *doctor.CheckResult { return doctor.CheckPackSettingsAt(schemaPath) }},
 		{
 			Name:      "Identity Fields",
 			CheckFunc: func() *doctor.CheckResult { return doctor.CheckIdentityFieldConsistencyAt(schemaPath) },

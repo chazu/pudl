@@ -18,8 +18,8 @@ import (
 //   pudl check aws-vpcs aws-subnets aws-security-groups aws-instances aws-network-exposure-checks
 
 // ---- Live settings. Each has a default; to change one without editing this
-// file, set it in another file of package models, e.g.
-// .pudl/schema/models/aws_settings.cue: _awsProfileFilter: "*-readonly"
+// file, set it in .pudl/schema/settings.cue (package models), which holds
+// every pack's settings: _awsProfileFilter: "*-readonly"
 
 // The live collectors fan out over the AWS CLI profiles in your config
 // (`aws configure list-profiles`), discovered at run time; each run reads its

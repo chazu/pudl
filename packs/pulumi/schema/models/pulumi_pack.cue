@@ -21,8 +21,8 @@ import (
 //                             .pudl/populators/pulumi.
 
 // ---- Live settings. The first two have no default: pulumi-stacks refuses
-// to run until you set them in another file of package models, e.g.
-// .pudl/schema/models/pulumi_settings.cue:
+// to run until you set them in .pudl/schema/settings.cue (package models),
+// which holds every pack's settings:
 //
 //	package models
 //

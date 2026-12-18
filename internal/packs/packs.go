@@ -6,9 +6,11 @@ package packs
 import (
 	"fmt"
 	"io/fs"
+	"path/filepath"
 	"strings"
 
 	"github.com/chazu/pudl/internal/fileset"
+	"github.com/chazu/pudl/internal/packsettings"
 	argocdpack "github.com/chazu/pudl/packs/argocd"
 	awspack "github.com/chazu/pudl/packs/aws"
 	cloudflarepack "github.com/chazu/pudl/packs/cloudflare"
@@ -61,13 +63,21 @@ func Files(name string) (map[string][]byte, error) {
 	return nil, fmt.Errorf("unknown pack %q (available: %s)", name, strings.Join(Names(), ", "))
 }
 
-// Install writes pack name into the workspace at root.
+// Install writes pack name into the workspace at root, and the workspace's
+// schema/settings.cue when it is missing (see package packsettings).
 func Install(root, name string, opts fileset.Options) (*fileset.Result, error) {
 	files, err := Files(name)
 	if err != nil {
 		return nil, err
 	}
-	return fileset.Install(root, Kind, name, files, opts)
+	res, err := fileset.Install(root, Kind, name, files, opts)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := packsettings.Ensure(filepath.Join(root, "schema")); err != nil {
+		return nil, err
+	}
+	return res, nil
 }
 
 // State reports how the workspace's install record of pack name compares

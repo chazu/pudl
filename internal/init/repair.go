@@ -7,6 +7,7 @@ import (
 	"github.com/chazu/pudl/internal/artifacts"
 	"github.com/chazu/pudl/internal/config"
 	"github.com/chazu/pudl/internal/importer"
+	"github.com/chazu/pudl/internal/packsettings"
 )
 
 // repair brings an initialized global workspace's pudl-owned files up to this
@@ -35,6 +36,9 @@ func repair(pudlDir string, opts InitOptions) error {
 	}
 	if err := importer.CopyBootstrapSchemas(cfg.SchemaPath); err != nil {
 		return fmt.Errorf("failed to copy bootstrap schemas: %w", err)
+	}
+	if _, err := packsettings.Ensure(cfg.SchemaPath); err != nil {
+		return err
 	}
 	if opts.Verbose {
 		fmt.Fprintf(out, "Repaired PUDL workspace at %s (configuration kept)\n", pudlDir)
