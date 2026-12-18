@@ -4,6 +4,16 @@ Living document tracking what is built and what comes next.
 
 ## What's Built
 
+### One settings file for every pack: `schema/settings.cue` (2026-12-18)
+
+`pudl init` and `pudl pack install` write `schema/settings.cue` (package
+`models`, comments only, mode 0600) when it is missing, and never replace
+it. CUE adds it to the `models` package, so every pack's models read it.
+New `.gitignore` files leave it out of Git. Per-pack files such as
+`models/gcp_settings.cue` still work. `pudl doctor` warns when one of them
+and `settings.cue` set the same field. The gcp, aws and pulumi READMEs name
+the new file. Tracker task pudl-bcm2.
+
 ### GCP graph: load balancing chain edges (2026-12-18)
 
 `pudl-q4v.22`: the GCP pack's graph follows a load balancer from the

@@ -247,9 +247,12 @@ replaced by the profile name; the report records the profiles under
 can read many accounts. Regions are asked of the profile's configured region,
 or `us-east-1` when it has none.
 
-1. Optionally narrow the profiles or regions. Set them in a file of your own,
-   so the pack's files stay identical to the bundle, e.g.
-   `.pudl/schema/models/aws_settings.cue`:
+1. Optionally narrow the profiles or regions. Set them in
+   `.pudl/schema/settings.cue`, so the pack's files stay identical to the
+   bundle. `pudl init` and `pudl pack install` write that file (package
+   `models`) when it is missing, and every pack's settings go there. An older
+   `.pudl/schema/models/aws_settings.cue` still works, but do not set one
+   field in both files:
 
    ```cue
    package models
