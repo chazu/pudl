@@ -42,6 +42,9 @@ type HTTPEnumeration struct {
 	// Item maps one listed element to its input; nil when elements are
 	// strings. Read from the CUE value; it is not recorded.
 	Item *Transform `json:"-"`
+	// Sub lists the sub-inputs of each input that the runs are repeated
+	// for; nil runs them once per input.
+	Sub *HTTPSubEnumeration `json:"sub,omitempty"`
 }
 
 // HTTPPage reads a list that spans several responses. With Next it follows
@@ -83,16 +86,26 @@ type HTTPRun struct {
 // ForItem returns the run for one enumerated input: the placeholder replaced
 // in get and in set's string values. The receiver is not modified.
 func (r HTTPRun) ForItem(item string) HTTPRun {
-	out := HTTPRun{Get: strings.ReplaceAll(r.Get, ItemPlaceholder, item), Records: r.Records, RecordsOptional: r.RecordsOptional,
+	return r.with(ItemPlaceholder, item)
+}
+
+// with returns the run with placeholder replaced by value in get and in
+// set's string values.
+func (r HTTPRun) with(placeholder, value string) HTTPRun {
+	out := HTTPRun{Get: strings.ReplaceAll(r.Get, placeholder, value), Records: r.Records, RecordsOptional: r.RecordsOptional,
 		Page: r.Page, EmptyStatus: r.EmptyStatus, EmptyCheck: r.EmptyCheck, Transform: r.Transform}
 	if r.Set != nil {
-		out.Set, _ = substituteItem(r.Set, item).(map[string]any)
+		out.Set, _ = substitute(r.Set, placeholder, value).(map[string]any)
 	}
 	return out
 }
 
 func (r HTTPRun) usesItem() bool {
-	return strings.Contains(r.Get, ItemPlaceholder) || setUsesItem(r.Set)
+	return r.uses(ItemPlaceholder)
+}
+
+func (r HTTPRun) uses(placeholder string) bool {
+	return strings.Contains(r.Get, placeholder) || setUses(r.Set, placeholder)
 }
 
 // validItem is what an enumerated input may hold, so substituting it into a
@@ -151,6 +164,11 @@ func decodeHTTP(inst cue.Value, p *Populate) error {
 			}
 			h.Each.Item = t
 		}
+		if h.Each.Sub != nil {
+			if err := h.Each.Sub.decode(v.LookupPath(cue.ParsePath("each.sub"))); err != nil {
+				return err
+			}
+		}
 	}
 	runs := v.LookupPath(cue.ParsePath("runs"))
 	for i := range h.Runs {
@@ -187,6 +205,9 @@ func (h *HTTPObserve) validate() error {
 	pages := []*HTTPPage{}
 	if h.Each != nil {
 		pages = append(pages, h.Each.Page)
+		if h.Each.Sub != nil {
+			pages = append(pages, h.Each.Sub.Page)
+		}
 	}
 	for _, run := range h.Runs {
 		pages = append(pages, run.Page)
@@ -201,8 +222,18 @@ func (h *HTTPObserve) validate() error {
 			paths = append(paths, h.Guard.Requests[name])
 		}
 	}
+	var sub *HTTPSubEnumeration
+	if h.Each != nil {
+		sub = h.Each.Sub
+	}
+	if err := sub.validate(h.Runs); err != nil {
+		return err
+	}
 	if h.Each != nil {
 		paths = append(paths, h.Each.Get)
+		if h.Each.Sub != nil {
+			paths = append(paths, strings.ReplaceAll(h.Each.Sub.Get, ItemPlaceholder, "item"))
+		}
 	}
 	for i, run := range h.Runs {
 		uses := run.usesItem()
@@ -218,7 +249,7 @@ func (h *HTTPObserve) validate() error {
 		if run.Page != nil && run.Records == "" {
 			return fmt.Errorf("run %d has page but no records path to read from each page", i)
 		}
-		paths = append(paths, strings.ReplaceAll(run.Get, ItemPlaceholder, "item"))
+		paths = append(paths, strings.NewReplacer(ItemPlaceholder, "item", SubPlaceholder, "sub").Replace(run.Get))
 	}
 	for _, path := range paths {
 		if _, err := h.URL(path); err != nil {

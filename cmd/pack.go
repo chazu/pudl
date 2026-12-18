@@ -48,8 +48,8 @@ The argocd pack reads Argo CD Applications, ApplicationSets and the name
 and server of its cluster Secrets with kubectl, and needs the k8s pack.
 
 The cloudflare pack reads Cloudflare accounts, zones, DNS records, zone
-settings, WAF rulesets, tunnels, Access applications and R2 buckets with
-GET requests only, and has posture checks and fixture collectors.
+settings, WAF rulesets, tunnels and their routes, Access applications, and
+R2 buckets and their public domains with GET requests only, and has posture checks and fixture collectors.
 
 Several names install the packs in the order given; --json takes one.
 

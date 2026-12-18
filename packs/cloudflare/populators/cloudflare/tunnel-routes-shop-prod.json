@@ -1,0 +1,37 @@
+{
+  "success": true,
+  "errors": [],
+  "messages": [],
+  "result": {
+    "account_id": "000000000000000000000000000000a1",
+    "tunnel_id": "00000000-0000-4000-8000-0000000000e1",
+    "source": "cloudflare",
+    "version": 7,
+    "created_at": "2026-10-01T00:00:00Z",
+    "config": {
+      "ingress": [
+        {
+          "hostname": "app.example.com",
+          "service": "http://localhost:8080",
+          "originRequest": {
+            "httpHostHeader": "FAKE-CF-HOST-HEADER",
+            "access": {"required": true, "teamName": "FAKE-CF-TEAM", "audTag": ["FAKE-CF-AUD-TAG"]}
+          }
+        },
+        {
+          "hostname": "admin.example.com",
+          "path": "^/console",
+          "service": "http://localhost:9000"
+        },
+        {
+          "service": "http_status:404"
+        }
+      ],
+      "originRequest": {
+        "caPool": "FAKE-CF-CA-POOL",
+        "noTLSVerify": false
+      },
+      "warp-routing": {"enabled": false}
+    }
+  }
+}

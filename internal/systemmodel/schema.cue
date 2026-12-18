@@ -245,11 +245,33 @@ _commandSource: {
 		list: string & !=""
 		item?: {in: _, out?: _}
 		page?: #HTTPPage
+		sub?:  #HTTPSubEnumeration
 	}
 	runs: [#HTTPRun, ...#HTTPRun]
 	timeout?:     string
 	fail_fast?:   bool | *false
 	reject_keys?: [...string & !=""]
+}
+
+// #HTTPSubEnumeration — each.sub, a second level of inputs. For every input,
+// get (with {{item}}) lists its sub-inputs, the same way each lists the
+// inputs, and every run is repeated for each sub-input, with {{sub}}
+// replaced in its get and set. The input stays the unit of a per-input
+// scope: its records are those of all its sub-inputs. A listing whose
+// status is in empty_status (and whose body passes empty_check) is an empty
+// input; any other failed listing is a failed input. Without each.sub, no
+// run may use {{sub}}.
+//
+//	each: {get: "/api/orgs", list: "orgs", item: {in: _, out: in.id},
+//		sub: {get: "/api/orgs/{{item}}/repos", list: "repos", item: {in: _, out: in.name}}}
+//	runs: [{get: "/api/orgs/{{item}}/repos/{{sub}}/hooks", set: repo: "{{sub}}"}]
+#HTTPSubEnumeration: {
+	get:  #HTTPPath
+	list: string & !=""
+	item?: {in: _, out?: _}
+	page?: #HTTPPage
+	empty_status?: [...int & >=400 & <=599]
+	empty_check?: {in: _, ok?: bool}
 }
 
 // #HTTPPage — a list that spans several responses. With next, pudl follows a

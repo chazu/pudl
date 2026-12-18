@@ -20,7 +20,8 @@ import (
 var errHTTPPopulate = errors.New("http populate")
 
 // runHTTP executes an #HTTPObserve populate: the guard, then the `each`
-// enumeration if any, then each run's GET. Responses are read under the
+// enumeration if any, then per input its each.sub listing if any and each
+// run's GET. Responses are read under the
 // staging byte budget and decoded in memory; nothing is written to disk.
 //
 // A run whose request fails (a transport error, a non-2xx status, a body
@@ -30,6 +31,7 @@ var errHTTPPopulate = errors.New("http populate")
 // its empty_check if it has one, is an empty input: no records, not failed. A missing token,
 // a guard that does not pass, a failed enumeration, a record that keeps a
 // rejected key, the byte budget and the context ending fail the populate.
+// An each.sub listing fails or is empty like a run (listSubs).
 func runHTTP(ctx context.Context, p systemmodel.Populate, req Request) (Result, error) {
 	h := p.HTTP
 	limits, err := req.Limits.Resolve()
@@ -52,52 +54,67 @@ func runHTTP(ctx context.Context, p systemmodel.Populate, req Request) (Result, 
 		}
 	}
 	res := Result{Records: make([]any, 0)}
-	runs := h.Runs
-	var items []string
-	if h.Each != nil {
-		if items, err = c.enumerate(*h.Each); err != nil {
-			return Result{}, fmt.Errorf("populate each (GET %s): %w", h.Each.Get, err)
+	if h.Each == nil {
+		if err := c.runAll(&res, p.FailFast, h.Runs, "", -1); err != nil {
+			return Result{}, err
 		}
-		res.Inputs = items
-		res.InputRecords = make([][]any, len(items))
-		runs = make([]systemmodel.HTTPRun, 0, len(items)*len(h.Runs))
-		for _, item := range items {
-			for _, run := range h.Runs {
-				runs = append(runs, run.ForItem(item))
+		return res, nil
+	}
+	items, err := c.enumerate(h.Each.Get, h.Each.List, h.Each.Page, h.Each.Item)
+	if err != nil {
+		return Result{}, fmt.Errorf("populate each (GET %s): %w", h.Each.Get, err)
+	}
+	res.Inputs = items
+	res.InputRecords = make([][]any, len(items))
+	for n, item := range items {
+		runs := make([]systemmodel.HTTPRun, 0, len(h.Runs))
+		for _, run := range h.Runs {
+			runs = append(runs, run.ForItem(item))
+		}
+		if h.Each.Sub != nil {
+			subs, err := c.listSubs(&res, p.FailFast, *h.Each.Sub, item)
+			if err != nil {
+				return Result{}, err
 			}
+			runs = forSubs(runs, subs)
+		}
+		if err := c.runAll(&res, p.FailFast, runs, item, n); err != nil {
+			return Result{}, err
 		}
 	}
-	res.Runs = len(runs)
-	for i, run := range runs {
+	return res, nil
+}
+
+// runAll sends runs, all for the input at index n (item; -1 and "" without
+// `each`), and adds their records, failures and empty inputs to res. Run
+// indexes count on from res.Runs. It fails only when the populate fails.
+func (c *httpSource) runAll(res *Result, failFast bool, runs []systemmodel.HTTPRun, item string, n int) error {
+	for _, run := range runs {
+		i := res.Runs
+		res.Runs++
 		records, failure, empty, err := c.observe(run)
 		if err != nil {
-			return Result{}, fmt.Errorf("populate run %d (GET %s): %w", i, run.Get, err)
+			return fmt.Errorf("populate run %d (GET %s): %w", i, run.Get, err)
 		}
 		if empty != nil {
-			empty.Run, empty.Request = i, "GET "+run.Get
-			if items != nil {
-				empty.Item = items[i/len(h.Runs)]
-			}
+			empty.Run, empty.Request, empty.Item = i, "GET "+run.Get, item
 			res.Empty = append(res.Empty, *empty)
 			continue
 		}
 		if failure != nil {
-			failure.Run, failure.Request = i, "GET "+run.Get
-			if items != nil {
-				failure.Item = items[i/len(h.Runs)]
-			}
-			if p.FailFast {
-				return Result{}, failure.Err()
+			failure.Run, failure.Request, failure.Item = i, "GET "+run.Get, item
+			if failFast {
+				return failure.Err()
 			}
 			res.Failed = append(res.Failed, *failure)
 			continue
 		}
 		res.Records = append(res.Records, records...)
-		if items != nil {
-			res.InputRecords[i/len(h.Runs)] = append(res.InputRecords[i/len(h.Runs)], records...)
+		if n >= 0 {
+			res.InputRecords[n] = append(res.InputRecords[n], records...)
 		}
 	}
-	return res, nil
+	return nil
 }
 
 // httpSource sends the GET requests of one populate.
