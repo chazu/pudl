@@ -24,6 +24,11 @@ import awsboot "pudl.schemas/pudl/aws@v0"
 		graph: display: {code: "EC2", label: "EC2 instance", class: "compute"}
 		graph: network: via: ["in_subnet"]
 		sensitive_fields: ["UserData"]
+		// A Kubernetes Node on this VM holds the same key (k8s.#Node).
+		same_resource: [{kind: "cloud.vm", key: {
+			zone:        "Placement.AvailabilityZone"
+			instance_id: "InstanceId"
+		}}]
 		facts: {
 			aws_instance: args: {
 				instance_id: "InstanceId"

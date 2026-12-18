@@ -334,7 +334,9 @@ both packs are installed. Prefer a key in `_pudl.same_resource` when one
 exists: Kubernetes objects key on `metadata.uid`.
 
 Kinds are `same_resource_kind` facts. pudl ships `k8s.cluster`,
-`k8s.object` and `git.repo` (a git repository by its normalized URL); a
+`k8s.object`, `git.repo` (a git repository by its normalized URL) and
+`cloud.vm` (a GCE or EC2 VM, which a Kubernetes Node names in
+`spec.providerID`); a
 pack declares its own the same way:
 
 ```cue

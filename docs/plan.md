@@ -4,6 +4,16 @@ Living document tracking what is built and what comes next.
 
 ## What's Built
 
+### Kubernetes Nodes linked to GCE and EC2 instances (2026-12-18)
+
+A Kubernetes Node and the VM its `spec.providerID` names are one resource
+(`same_resource` kind `cloud.vm`, built in). `k8s.#Node` reads GCE project,
+zone and name from `gce://project/zone/name`, and zone and instance ID from
+`aws:///zone/i-...`. `gcp.#ComputeInstance` and `aws.#EC2Instance` declare
+the same keys. Other providers yield no key. Graph and key values take a
+new `match` option: a regular expression whose one capture group is the
+value. See `implog/S-a530-k8s-node-vm-link.md` (`pudl-0qh`).
+
 ### CUE library upgraded to v0.18.1 (2026-12-18)
 
 pudl now builds against `cuelang.org/go v0.18.1` (was v0.16.0). From
