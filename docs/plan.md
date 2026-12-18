@@ -4,6 +4,16 @@ Living document tracking what is built and what comes next.
 
 ## What's Built
 
+### Argo CD pack: destination by name through cluster Secrets (2026-12-18)
+
+`argocd-clusters` and its fixture twin read Argo CD's cluster Secrets and
+keep `data.name` and `data.server` only. kubectl prints them through a
+go-template that writes nothing else, so the credentials never reach pudl.
+`argocd.#Cluster` records (no graph node) feed `argocd_named_cluster`, and
+an Application whose destination gives a name now has a target host and a
+`deploys_to` edge, ApplicationSet clusters-generator Applications too. See
+`implog/2026_12_18_argocd_destination_by_name.md`. This is `pudl-avqx.9`.
+
 ### Kubernetes Nodes linked to GCE and EC2 instances (2026-12-18)
 
 A Kubernetes Node and the VM its `spec.providerID` names are one resource
