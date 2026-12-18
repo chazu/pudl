@@ -37,10 +37,27 @@ func TestParseRejectsMistakes(t *testing.T) {
 		"wildcard":          `{"refs": ["items[*].id"]}`,
 		"empty path":        `{"name": {"path": ""}}`,
 		"not a path":        `{"name": 3}`,
+		"bad match":         `{"name": {"path": "id", "match": "("}}`,
+		"match no group":    `{"name": {"path": "id", "match": "^gce://"}}`,
+		"match two groups":  `{"name": {"path": "id", "match": "^(gce)://(.*)$"}}`,
 	} {
 		_, err := Parse(json.RawMessage(raw))
 		require.Error(t, err, name)
 	}
+}
+
+func TestMatchKeepsTheCaptureGroup(t *testing.T) {
+	spec, err := Parse(json.RawMessage(`{
+		"name": {"path": "id", "match": "^gce://[^/]+/[^/]+/([^/]+)$"},
+		"zone": {"path": "id", "match": "^gce://[^/]+/([^/]+)/", "trim_prefix": "us-", "prepend": "z:"}
+	}`))
+	require.NoError(t, err)
+	gce := map[string]any{"id": "gce://p1/us-central1-a/vm-1"}
+	require.Equal(t, "vm-1", Eval(spec.Name, gce))
+	require.Equal(t, "z:central1-a", Eval(spec.Zone, gce), "trim and prepend apply after match")
+	aws := map[string]any{"id": "aws:///us-east-1a/i-0abc"}
+	require.Equal(t, "", Eval(spec.Name, aws), "a value that does not match yields nothing")
+	require.Equal(t, "", Eval(spec.Zone, aws))
 }
 
 func TestEvalIgnoresNonScalars(t *testing.T) {

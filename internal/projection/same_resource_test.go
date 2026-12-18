@@ -138,7 +138,7 @@ func TestSameResourceByKeyLinksProjectedRecords(t *testing.T) {
 
 	kinds, err := datalog.Evaluate(db, rules, sameresource.KindRelation, nil, datalog.TemporalScope{})
 	require.NoError(t, err)
-	assert.Len(t, kinds, 3, "the built-in k8s.cluster, k8s.object and git.repo kinds")
+	assert.Len(t, kinds, 4, "the built-in k8s.cluster, k8s.object, git.repo and cloud.vm kinds")
 }
 
 // The database package reserves the relation names sameresource uses.

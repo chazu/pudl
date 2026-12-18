@@ -15,6 +15,9 @@ import (
 type Document struct {
 	Bytes   []byte
 	Summary []string
+	// SummaryErr is the CUE error of a summary that failed to evaluate.
+	// Summary is then empty, and the document is still good to write.
+	SummaryErr error
 }
 
 var (
@@ -33,7 +36,9 @@ func (e Export) Render(rows []map[string]any) (*Document, error) {
 // export's with field names. The shape gets them at with.<name>, and an
 // empty list for a name that with does not hold. All rows are sorted first,
 // so the same rows give the same document. out must be a concrete object or
-// list.
+// list. A summary that fails to evaluate sets SummaryErr and does not stop
+// the export. A summary that evaluates to something other than a list of
+// strings is an error.
 func (e Export) RenderWith(rows []map[string]any, with map[string][]map[string]any) (*Document, error) {
 	sorted, err := sortRows(rows)
 	if err != nil {
@@ -74,7 +79,11 @@ func (e Export) RenderWith(rows []map[string]any, with map[string][]map[string]a
 
 	result := &Document{Bytes: doc.Bytes()}
 	if summary := filled.LookupPath(summaryPath); summary.Exists() {
-		if err := summary.Decode(&result.Summary); err != nil {
+		// Decode gives an empty list, and no error, for a summary that
+		// refers to a missing field, so validate first.
+		if err := summary.Validate(cue.Concrete(true)); err != nil {
+			result.SummaryErr = err
+		} else if err := summary.Decode(&result.Summary); err != nil {
 			return nil, fmt.Errorf("shape: summary must be a list of strings: %w", err)
 		}
 	}
