@@ -21,8 +21,8 @@ import (
 //   pudl check gcp-firewalls gcp-addresses gcp-routers gcp-network-hygiene-checks
 
 // ---- Live settings. Each has a default; to change one without editing this
-// file, set it in another file of package models, e.g.
-// .pudl/schema/models/gcp_settings.cue: _gcpProjectFilter: "labels.env=staging"
+// file, set it in .pudl/schema/settings.cue (package models), which holds
+// every pack's settings: _gcpProjectFilter: "labels.env=staging"
 
 // The live collectors fan out over every project `gcloud projects list` prints
 // for your credentials, discovered at run time. A gcloud filter narrows the

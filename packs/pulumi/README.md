@@ -55,9 +55,12 @@ token with `stack:decrypt` or a write scope is not acceptable.
 
 ### 2. Set the organization and the token name
 
-Add them to a file of package `models`, for example `.pudl/schema/settings.cue`.
-CUE adds a `package models` file in an ancestor directory of
-`schema/models` to that package, so one file can hold every pack's settings:
+Add them to `.pudl/schema/settings.cue`. `pudl init` and `pudl pack install`
+write that file (package `models`) when it is missing. CUE adds a
+`package models` file in an ancestor directory of `schema/models` to that
+package, so one file holds every pack's settings. Another file of package
+`models` of your own, such as `.pudl/schema/models/pulumi_settings.cue`,
+still works, but do not set one field in both files:
 
 ```cue
 package models
@@ -271,8 +274,8 @@ The counts are per graph node, so they add up to the resources shown.
 ### The check
 
 The check is off by default, because it reports too much until the
-exemption rules fit your resources. To turn it on, add this to the file
-that holds `_pulumiOrg`:
+exemption rules fit your resources. To turn it on, add this to
+`.pudl/schema/settings.cue`, next to `_pulumiOrg`:
 
 ```cue
 _pulumiIaCUnmanagedCheck: true

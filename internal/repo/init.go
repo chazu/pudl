@@ -9,6 +9,7 @@ import (
 	"github.com/chazu/pudl/internal/artifacts"
 	"github.com/chazu/pudl/internal/config"
 	"github.com/chazu/pudl/internal/importer"
+	"github.com/chazu/pudl/internal/packsettings"
 	"github.com/chazu/pudl/internal/skills"
 )
 
@@ -83,6 +84,9 @@ func Init(opts InitOptions) error {
 	if err := importer.CopyBootstrapSchemas(schemaDir); err != nil {
 		return fmt.Errorf("installing built-in schemas: %w", err)
 	}
+	if _, err := packsettings.Ensure(schemaDir); err != nil {
+		return err
+	}
 
 	// Create definitions directory
 	defsDir := filepath.Join(pudlDir, "definitions")
@@ -130,6 +134,7 @@ func Init(opts InitOptions) error {
 	if opts.Verbose {
 		fmt.Fprintf(opts.output(), "  workspace.cue  (workspace: %q)\n", dirName)
 		fmt.Fprintf(opts.output(), "  schema/        (project-specific CUE schemas)\n")
+		fmt.Fprintf(opts.output(), "  schema/settings.cue (content pack settings, not in Git)\n")
 		fmt.Fprintf(opts.output(), "  schema/models/ (registered #SystemModel definitions)\n")
 		fmt.Fprintf(opts.output(), "  definitions/   (desired state definitions)\n")
 		fmt.Fprintf(opts.output(), "  populators/    (local observation fixtures and helper programs)\n")
@@ -198,6 +203,8 @@ func writeLocalGitignore(pudlDir string) error {
 	const contents = `# Runtime state belongs to this workspace but not to Git.
 data/
 config.yaml
+# Content pack settings name this workspace's accounts and projects.
+schema/settings.cue
 `
 	if err := os.WriteFile(path, []byte(contents), 0o644); err != nil {
 		return fmt.Errorf("writing local .gitignore: %w", err)

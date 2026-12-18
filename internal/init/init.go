@@ -11,6 +11,7 @@ import (
 	"github.com/chazu/pudl/internal/artifacts"
 	"github.com/chazu/pudl/internal/config"
 	"github.com/chazu/pudl/internal/importer"
+	"github.com/chazu/pudl/internal/packsettings"
 	"github.com/chazu/pudl/internal/skills"
 )
 
@@ -72,6 +73,9 @@ func Initialize(opts InitOptions) error {
 	}
 	if opts.Verbose {
 		fmt.Fprintln(out, "✅ Built-in schemas, rules, and #SystemModel copied")
+	}
+	if _, err := packsettings.Ensure(cfg.SchemaPath); err != nil {
+		return err
 	}
 
 	// Write skill files if .claude/ exists in project root
@@ -141,6 +145,9 @@ func initGitRepo(dir string, verbose bool, out io.Writer) error {
 .Trashes
 ehthumbs.db
 Thumbs.db
+
+# Content pack settings name your accounts and projects
+settings.cue
 
 # Editor files
 *.swp

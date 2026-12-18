@@ -407,8 +407,11 @@ instead of 10.
 ### Settings
 
 1. Optionally narrow the projects, widen the KMS locations or choose how CAI
-   is used. Set them in a file of your own, so the pack's files stay
-   identical to the bundle, e.g. `.pudl/schema/models/gcp_settings.cue`:
+   is used. Set them in `.pudl/schema/settings.cue`, so the pack's files
+   stay identical to the bundle. `pudl init` and `pudl pack install` write
+   that file (package `models`) when it is missing, and every pack's
+   settings go there. An older `.pudl/schema/models/gcp_settings.cue` still
+   works, but do not set one field in both files:
 
    ```cue
    package models
