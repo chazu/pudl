@@ -170,8 +170,9 @@ func decodeObject(res cue.Value) (map[string]any, error) {
 
 // validateConcrete requires the model to be concrete everywhere except where
 // in is a placeholder: run transforms and empty checks (any `transform` or
-// `empty_check` of an element of a `runs` list), an HTTP guard's `check`
-// and an HTTP enumeration's `item`.
+// `empty_check` of an element of a `runs` list), an HTTP guard's `check`,
+// an HTTP enumeration's `item`, and the `item` and `empty_check` of its
+// `sub`.
 // Those are still checked for errors.
 func validateConcrete(v cue.Value) error {
 	if err := v.Validate(cue.Concrete(false)); err != nil {
@@ -181,8 +182,9 @@ func validateConcrete(v cue.Value) error {
 }
 
 // inPlaceholderField names, per parent label, the child whose in is a
-// placeholder: an HTTP populate's guard check and enumeration item.
-var inPlaceholderField = map[string][]string{"guard": {"check"}, "each": {"item"}}
+// placeholder: an HTTP populate's guard check, enumeration item, and
+// sub-enumeration item and empty check.
+var inPlaceholderField = map[string][]string{"guard": {"check"}, "each": {"item"}, "sub": {"item", "empty_check"}}
 
 // concreteExceptTransforms checks v, skipping its fields named in skip.
 func concreteExceptTransforms(v cue.Value, skip ...string) error {

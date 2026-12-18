@@ -1,0 +1,23 @@
+{
+  "success": true,
+  "errors": [],
+  "messages": [],
+  "result": {
+    "domains": [
+      {
+        "domain": "assets.example.com",
+        "enabled": true,
+        "status": {"ownership": "active", "ssl": "active"},
+        "minTLS": "1.2",
+        "zoneId": "000000000000000000000000000000c1",
+        "zoneName": "example.com",
+        "ciphers": ["FAKE-CF-CIPHER"]
+      },
+      {
+        "domain": "static.example.net",
+        "enabled": false,
+        "status": {"ownership": "pending", "ssl": "initializing"}
+      }
+    ]
+  }
+}

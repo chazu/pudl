@@ -12,16 +12,17 @@ import (
 	"github.com/chazu/pudl/internal/systemmodel"
 )
 
-// enumerate pages through the `each` list and returns its inputs, in order,
-// without duplicates. Any failure fails the populate.
-func (c *httpSource) enumerate(each systemmodel.HTTPEnumeration) ([]string, error) {
-	listPath, err := fieldpath.Parse(each.List)
+// enumerate pages through a list (each's, or each.sub's) and returns its
+// inputs, in order, without duplicates. On an error it also returns the
+// inputs listed before it.
+func (c *httpSource) enumerate(get, list string, page *systemmodel.HTTPPage, mapping *systemmodel.Transform) ([]string, error) {
+	listPath, err := fieldpath.Parse(list)
 	if err != nil {
 		return nil, fmt.Errorf("list: %w", err)
 	}
 	items := make([]string, 0)
 	seen := map[string]bool{}
-	err = c.pages(each.Get, each.Page, func(body any) ([]any, error) {
+	err = c.pages(get, page, func(body any) ([]any, error) {
 		obj, ok := body.(map[string]any)
 		if !ok {
 			return nil, fmt.Errorf("response is %s, not a JSON object", jsonKind(body))
@@ -31,7 +32,7 @@ func (c *httpSource) enumerate(each systemmodel.HTTPEnumeration) ([]string, erro
 			return nil, err
 		}
 		for _, element := range listed {
-			item, err := listedItem(each.Item, element, len(items))
+			item, err := listedItem(mapping, element, len(items))
 			if err != nil {
 				return nil, err
 			}
@@ -45,10 +46,7 @@ func (c *httpSource) enumerate(each systemmodel.HTTPEnumeration) ([]string, erro
 		}
 		return listed, nil
 	})
-	if err != nil {
-		return nil, err
-	}
-	return items, nil
+	return items, err
 }
 
 // listedItem is one listed element's input: the item mapping's string, or the

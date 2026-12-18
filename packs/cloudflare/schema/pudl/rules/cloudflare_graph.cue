@@ -45,6 +45,36 @@ cloudflare_graph_dns_record_tunnel: {
 	]
 }
 
+// A tunnel route is an ingress rule of its tunnel.
+cloudflare_graph_tunnel_route_tunnel: {
+	head: {rel: "graph_edge", args: {type: "in_tunnel", source: "$R", target: "$T", basis: "observed"}}
+	body: [
+		{rel: "cloudflare_tunnel_route", args: {resource_id: "$R", tunnel: "$I"}},
+		{rel: "cloudflare_tunnel", args: {resource_id: "$T", id: "$I"}},
+	]
+}
+
+// A tunnel route serves the requests for the DNS record of its hostname.
+// The catch-all route has no hostname, and a wildcard hostname matches
+// only a wildcard record.
+cloudflare_graph_tunnel_route_dns_record: {
+	head: {rel: "graph_edge", args: {type: "serves", source: "$R", target: "$T", basis: "observed"}}
+	body: [
+		{rel: "cloudflare_tunnel_route", args: {resource_id: "$R", hostname: "$H"}},
+		{rel: "cloudflare_dns_record", args: {resource_id: "$T", name: "$H"}},
+	]
+}
+
+// An R2 bucket is public at each of its enabled domains (r2.dev or
+// custom).
+cloudflare_graph_r2_bucket_domain: {
+	head: {rel: "graph_edge", args: {type: "public_at", source: "$R", target: "$T", basis: "observed"}}
+	body: [
+		{rel: "cloudflare_r2_bucket", args: {resource_id: "$R", account: "$A", name: "$B"}},
+		{rel: "cloudflare_r2_domain", args: {resource_id: "$T", account: "$A", bucket: "$B", enabled: true}},
+	]
+}
+
 // An Access application applies to the DNS record of its hostname.
 cloudflare_graph_access_app_dns_record: {
 	head: {rel: "graph_edge", args: {type: "applies_to", source: "$R", target: "$T", basis: "observed"}}
@@ -84,6 +114,12 @@ graph_provider_cloudflare:     {head: {rel: "graph_provider", args: {provider: "
 graph_account_type_cloudflare: {head: {rel: "graph_account_type", args: {provider: "cloudflare", type: "cloudflare.account"}}}
 graph_edge_type_in_zone: {head: {rel: "graph_edge_type", args: {type: "in_zone", category: "containment",
 	label: "in zone", meaning: "A DNS record that this zone publishes."}}}
+graph_edge_type_in_tunnel: {head: {rel: "graph_edge_type", args: {type: "in_tunnel", category: "containment",
+	label: "in tunnel", meaning: "An ingress rule of this tunnel's configuration."}}}
+graph_edge_type_serves: {head: {rel: "graph_edge_type", args: {type: "serves", category: "dependency",
+	label: "serves", meaning: "A tunnel ingress rule sends the requests for this record's hostname to its origin service."}}}
+graph_edge_type_public_at: {head: {rel: "graph_edge_type", args: {type: "public_at", category: "security",
+	label: "public at", meaning: "Anyone can read the bucket's objects at this domain. Says nothing about which objects exist."}}}
 
 // cloudflare.zone — a zone by its ID: the zone's record and its settings
 // record are one node.
