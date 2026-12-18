@@ -45,10 +45,12 @@ type CatalogWriter interface {
 // Obtain one with CatalogDB.WithCatalogTx; never retain it past the callback.
 type CatalogTx struct {
 	q connExec
+	// root is the workspace root of the owning CatalogDB; see catalog_paths.go.
+	root string
 }
 
 func (t *CatalogTx) AddEntry(entry CatalogEntry) error {
-	return addEntryIn(t.q, entry)
+	return addEntryIn(t.q, t.root, entry)
 }
 
 func (t *CatalogTx) RecordObserveSnapshot(snapshot ObserveSnapshot) error {
@@ -68,11 +70,11 @@ func (t *CatalogTx) UpdateStatus(targetName, status string) error {
 }
 
 func (t *CatalogTx) GetEntry(id string) (*CatalogEntry, error) {
-	return getEntryIn(t.q, id)
+	return getEntryIn(t.q, t.root, id)
 }
 
 func (t *CatalogTx) FindByContentHash(contentHash string) (*CatalogEntry, error) {
-	return findByContentHashIn(t.q, contentHash)
+	return findByContentHashIn(t.q, t.root, contentHash)
 }
 
 func (t *CatalogTx) UpdateEntryIdentity(id, resourceID, identityJSON string) error {
@@ -121,11 +123,11 @@ func (c *CatalogDB) WithCatalogTxContext(ctx context.Context, fn func(*CatalogTx
 		return errors.WrapError(errors.ErrCodeDatabaseError, "failed to acquire connection", err)
 	}
 	defer conn.Close()
-	return runCatalogTx(ctx, conn, fn)
+	return runCatalogTx(ctx, conn, c.root, fn)
 }
 
 // runCatalogTx runs fn in one immediate transaction on conn.
-func runCatalogTx(ctx context.Context, conn *sql.Conn, fn func(*CatalogTx) error) error {
+func runCatalogTx(ctx context.Context, conn *sql.Conn, root string, fn func(*CatalogTx) error) error {
 	if err := beginImmediateContext(ctx, conn); err != nil {
 		return errors.WrapError(errors.ErrCodeDatabaseError, "failed to begin immediate transaction", err)
 	}
@@ -139,7 +141,7 @@ func runCatalogTx(ctx context.Context, conn *sql.Conn, fn func(*CatalogTx) error
 		}
 	}()
 
-	if err := fn(&CatalogTx{q: connExec{ctx: ctx, conn: conn}}); err != nil {
+	if err := fn(&CatalogTx{q: connExec{ctx: ctx, conn: conn}, root: root}); err != nil {
 		return err
 	}
 

@@ -299,7 +299,7 @@ func (c *CatalogDB) SnapshotRecordEntries(snapshotID string) ([]CatalogEntry, er
 
 	var entries []CatalogEntry
 	for rows.Next() {
-		entry, err := scanEntry(rows)
+		entry, err := scanEntry(rows, c.root)
 		if err != nil {
 			return nil, fmt.Errorf("scan snapshot %q record: %w", snapshotID, err)
 		}

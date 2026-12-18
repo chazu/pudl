@@ -85,7 +85,8 @@ func Export(ctx context.Context, root, destination string, maxBytes int64) error
 		if err := onlineSnapshot(ctx, db.DB(), dbCopy, maxBytes); err != nil {
 			return fmt.Errorf("snapshot catalog: %w", err)
 		}
-		captured, err := database.OpenCatalogDBReadOnly(stage)
+		// The staged copy's relative paths name files in the captured workspace.
+		captured, err := database.OpenCatalogDBReadOnlyWithRoot(stage, root)
 		if err != nil {
 			return err
 		}
@@ -446,7 +447,9 @@ func extract(ctx context.Context, source, stage string, maxBytes int64) (Manifes
 }
 
 func rebaseAndVerify(ctx context.Context, stage, root string, m Manifest) error {
-	db, err := database.OpenCatalogDBReadOnly(stage)
+	// Resolve relative rows against the original root, the same base as rows
+	// that older bundles stored as absolute paths.
+	db, err := database.OpenCatalogDBReadOnlyWithRoot(stage, m.OriginalRoot)
 	if err != nil {
 		return err
 	}
@@ -502,14 +505,13 @@ func rebaseAndVerify(ctx context.Context, stage, root string, m Manifest) error 
 	}
 	defer tx.Rollback()
 	for _, entry := range entries.Entries {
+		// Catalog rows store paths relative to the workspace root.
 		stored, metadata := entry.StoredPath, entry.MetadataPath
 		if stored != "" {
-			rel, _ := relative(m.OriginalRoot, stored)
-			stored = filepath.Join(root, filepath.FromSlash(rel))
+			stored, _ = relative(m.OriginalRoot, stored)
 		}
 		if metadata != "" {
-			rel, _ := relative(m.OriginalRoot, metadata)
-			metadata = filepath.Join(root, filepath.FromSlash(rel))
+			metadata, _ = relative(m.OriginalRoot, metadata)
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE catalog_entries SET stored_path=?,metadata_path=?,status='unknown' WHERE id=?", stored, metadata, entry.ID); err != nil {
 			return err
@@ -557,8 +559,9 @@ func rebaseAndVerify(ctx context.Context, stage, root string, m Manifest) error 
 		}
 		for _, key := range []string{"stored_path", "metadata_path"} {
 			if original, ok := value[key].(string); ok {
+				// Store the workspace-relative form, as catalog rows do.
 				if rel, err := relative(m.OriginalRoot, original); err == nil {
-					value[key] = filepath.Join(root, filepath.FromSlash(rel))
+					value[key] = rel
 				}
 			}
 		}

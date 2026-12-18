@@ -132,7 +132,8 @@ func TestBundleMovedRootRoundTripPreservesEvidenceAndHistory(t *testing.T) {
 		require.NoError(t, err)
 		require.Contains(t, string(meta), "/historical/source.json")
 		require.Contains(t, string(meta), []string{"9007199254740993", "9007199254740994"}[i])
-		require.Contains(t, string(meta), entry.StoredPath)
+		// The .meta file stores the path relative to the workspace root.
+		require.Contains(t, string(meta), `"stored_path": "data/raw/`+id+`.json"`)
 	}
 	for _, tc := range []struct {
 		id    string

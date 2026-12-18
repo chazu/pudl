@@ -23,7 +23,7 @@ type Reassignment struct {
 // chain never holds two entries with one version number. It returns the
 // entry's version afterwards.
 func (t *CatalogTx) ReassignEntry(r Reassignment) (int, error) {
-	current, err := getEntryIn(t.q, r.ID)
+	current, err := getEntryIn(t.q, t.root, r.ID)
 	if err != nil {
 		return 0, err
 	}

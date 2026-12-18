@@ -4,6 +4,14 @@ Living document tracking what is built and what comes next.
 
 ## What's Built
 
+### Catalog payload paths relative to the workspace (2026-12-18)
+
+Catalog rows store `stored_path` and `metadata_path` relative to the pudl
+root. `CatalogDB` makes them relative on write and resolves them on read, so
+a copied workspace reads its own payloads and its delete and prune clean its
+own files. Migration 29 rewrites existing absolute rows. See
+`implog/2026_12_18_relative_catalog_paths.md`. This is `pudl-s8x`.
+
 ### Argo CD pack: API collectors on the same schemas (2026-12-18)
 
 `argocd-api-applications` and `argocd-api-applicationsets` read

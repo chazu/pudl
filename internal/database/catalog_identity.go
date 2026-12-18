@@ -9,16 +9,16 @@ import (
 
 // FindByContentHash returns entry with matching content hash, or nil.
 func (c *CatalogDB) FindByContentHash(contentHash string) (*CatalogEntry, error) {
-	return findByContentHashIn(c.db, contentHash)
+	return findByContentHashIn(c.db, c.root, contentHash)
 }
 
 // findByContentHashIn is the executor-parameterized form, so a manifest step can
 // run its dedup check and its inserts in one transaction — the check and the
 // write it guards cannot then interleave with another writer.
-func findByContentHashIn(q dbtx, contentHash string) (*CatalogEntry, error) {
+func findByContentHashIn(q dbtx, root string, contentHash string) (*CatalogEntry, error) {
 	entry, err := scanOptionalEntry(q.QueryRow(
 		`SELECT `+entrySelect("catalog_entries")+` FROM catalog_entries WHERE content_hash = ? LIMIT 1`,
-		contentHash))
+		contentHash), root)
 	if err != nil {
 		return nil, errors.WrapError(errors.ErrCodeDatabaseError, "Failed to find entry by content hash", err)
 	}
@@ -41,7 +41,7 @@ func (c *CatalogDB) FindByResourceID(resourceID string) ([]CatalogEntry, error) 
 
 	var entries []CatalogEntry
 	for rows.Next() {
-		entry, err := scanEntry(rows)
+		entry, err := scanEntry(rows, c.root)
 		if err != nil {
 			return nil, errors.WrapError(errors.ErrCodeDatabaseError, "Failed to scan entry", err)
 		}

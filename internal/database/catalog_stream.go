@@ -67,7 +67,7 @@ func (c *CatalogDB) EachEntryContext(ctx context.Context, filters FilterOptions,
 	}
 	defer rows.Close()
 	for rows.Next() {
-		entry, err := scanEntry(rows)
+		entry, err := scanEntry(rows, c.root)
 		if err != nil {
 			return errors.WrapError(errors.ErrCodeDatabaseError, "Failed to scan catalog entry", err)
 		}

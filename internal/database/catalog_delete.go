@@ -122,8 +122,8 @@ func (c *CatalogDB) removeCommittedOrphanAt(path, dataDir string) (bool, error) 
 	if artifactDir == "" {
 		return false, fmt.Errorf("refusing artifact cleanup outside workspace: %s", path)
 	}
-	var refs int
-	if err := c.db.QueryRow(`SELECT COUNT(*) FROM catalog_entries WHERE stored_path = ? OR metadata_path = ?`, path, path).Scan(&refs); err != nil {
+	refs, err := c.artifactReferences(absolute)
+	if err != nil {
 		return false, err
 	}
 	if refs != 0 {
@@ -171,6 +171,17 @@ func (c *CatalogDB) removeCommittedOrphanAt(path, dataDir string) (bool, error) 
 		return false, err
 	}
 	return true, nil
+}
+
+// artifactReferences counts the entries that name path as their stored or
+// metadata file. It compares resolved paths: a row may hold the root-relative
+// form or an absolute path inside the root.
+func (c *CatalogDB) artifactReferences(path string) (int, error) {
+	stored, absolute := storedPathForms(c.root, path)
+	var refs int
+	err := c.db.QueryRow(`SELECT COUNT(*) FROM catalog_entries
+		WHERE stored_path IN (?, ?) OR metadata_path IN (?, ?)`, stored, absolute, stored, absolute).Scan(&refs)
+	return refs, err
 }
 
 // Root is the workspace root owning this catalog and its artifact lock.

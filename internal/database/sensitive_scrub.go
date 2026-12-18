@@ -118,8 +118,7 @@ func (c *CatalogDB) PendingScrubs() (oldFiles, uncompacted []string, err error) 
 // IsArtifactReferenced reports whether any entry names path as its stored or
 // metadata file.
 func (c *CatalogDB) IsArtifactReferenced(path string) (bool, error) {
-	var refs int
-	err := c.db.QueryRow(`SELECT COUNT(*) FROM catalog_entries WHERE stored_path = ? OR metadata_path = ?`, path, path).Scan(&refs)
+	refs, err := c.artifactReferences(path)
 	return refs > 0, err
 }
 
@@ -167,7 +166,7 @@ func (c *CatalogDB) WithSecureCatalogTxContext(ctx context.Context, fn func(*Cat
 		return fmt.Errorf("enable secure_delete: %w", err)
 	}
 	defer conn.ExecContext(context.Background(), "PRAGMA secure_delete=OFF") //nolint:errcheck // best effort on a pooled connection
-	return runCatalogTx(ctx, conn, fn)
+	return runCatalogTx(ctx, conn, c.root, fn)
 }
 
 // RebuildFactsFTS rebuilds the facts search index, dropping the tokens of
