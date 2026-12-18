@@ -1566,8 +1566,8 @@ The pulumi pack reads Pulumi Cloud stacks and their latest update with GET
 requests only, after a guard that accepts only a named org access token
 with a read-only role, and has fixture collectors.
 
-The argocd pack reads Argo CD Applications and ApplicationSets with kubectl
-and needs the k8s pack.
+The argocd pack reads Argo CD Applications, ApplicationSets and the name
+and server of its cluster Secrets with kubectl, and needs the k8s pack.
 
 The cloudflare pack reads Cloudflare accounts, zones, DNS records, zone
 settings, WAF rulesets, tunnels and their routes, Access applications, and

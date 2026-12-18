@@ -307,8 +307,18 @@ and a `:443` port removed, as the Kubernetes pack's cluster record does for
 its own `host`, and only when the server is not the in-cluster value. A
 destination given by `name` yields no host fact. Resolving a name needs the
 cluster Secrets in the Argo CD namespace (`argocd.argoproj.io/secret-type:
-cluster`), which hold credentials; an allow-list collector for `data.name`
-and `data.server` alone is a follow-up, not part of the first slice.
+cluster`), which hold credentials. The `argocd-clusters` collector
+(`pudl-avqx.9`) keeps `data.name` and `data.server` alone: kubectl prints
+the Secrets through a go-template that writes only the namespace, the
+secret-type label and those two base64 values, so the `config` key never
+reaches pudl. The CUE transform decodes them, drops any userinfo from the
+server and writes one `argocd.#Cluster` record per cluster Secret.
+`argocd_named_cluster(cluster, name, host)` maps a name to the server's
+host, or to the record's own cluster for the in-cluster server, and a
+third `argocd_app_target_host` rule joins it on the Application's
+`cluster` and destination name. Applications that an ApplicationSet's
+clusters generator writes with `name: '{{name}}'` resolve the same way.
+The record is `member_only`: it draws no node.
 
 The target host joins the Kubernetes pack's cluster fact
 (`k8s_cluster(resource_id, host)`); a linked GKE cluster is the same node
@@ -454,7 +464,7 @@ write-back method when the annotation is set.
 | `pudl-3q5.1` | Kubernetes pack skeleton: cluster record, command source, `items` unwrap | existing |
 | `pudl-avqx.4` | Pack: schemas, transforms, redaction, collectors, fixtures, facts, rules, edges, inspector rows; `gcp_gke_cluster_endpoint` in the GCP pack | about 1.5 days |
 | `pudl-avqx.8` | Repository node: `git.repo` kind and `argocd.#Repository` records; `sourced_from` here; `built_from` in `pudl-avqx.5` follows | about half a day |
-| new | Destination by name: allow-list collector for Argo CD cluster Secrets (`data.name`, `data.server`) | about 2 hours |
+| `pudl-avqx.9` | Destination by name: allow-list collector for Argo CD cluster Secrets (`data.name`, `data.server`) (done) | about 2 hours |
 | new | Argo CD API collectors on the same schemas, `#HTTPObserve` with the `can-i` guard | about half a day |
 
 ## Open questions
@@ -470,7 +480,7 @@ write-back method when the annotation is set.
 
 ## Out of scope
 
-- Argo CD Projects (`appprojects.argoproj.io`), repository and cluster
-  Secrets, and RBAC. A project fact on the Application is enough for now.
+- Argo CD Projects (`appprojects.argoproj.io`), repository Secrets, cluster
+  Secret keys other than `name` and `server`, and RBAC. A project fact on the Application is enough for now.
 - Notifications, rollouts and Argo Workflows.
 - Sync drift checks (a policy family can read `argocd_app` later).
