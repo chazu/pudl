@@ -4,6 +4,16 @@ Living document tracking what is built and what comes next.
 
 ## What's Built
 
+### Argo CD pack: API collectors on the same schemas (2026-12-18)
+
+`argocd-api-applications` and `argocd-api-applicationsets` read
+Applications and ApplicationSets from the Argo CD API with GET requests
+(`#HTTPObserve`), with the token from `PUDL_ARGOCD_TOKEN`. A guard checks
+the token's account and that it may not update, delete or sync
+Applications. The same transforms shape the items, so a record from the
+API equals the kubectl record of the same object. See
+`implog/2026_12_18_argocd_api_collectors.md`. This is `pudl-avqx.10`.
+
 ### Argo CD pack: destination by name through cluster Secrets (2026-12-18)
 
 `argocd-clusters` and its fixture twin read Argo CD's cluster Secrets and

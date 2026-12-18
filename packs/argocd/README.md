@@ -30,7 +30,8 @@ Installed files, under `.pudl/`:
 | `schema/models/argocd_shape.cue` | The allow-list transforms |
 | `schema/models/argocd_repository.cue` | The repository URL normalization and the repository records |
 | `schema/models/argocd_clusters.cue` | The cluster Secret collectors and their allow list |
-| `schema/models/argocd_settings.cue` | `_argocdNamespaces` |
+| `schema/models/argocd_api.cue` | The Argo CD API collectors and their guard |
+| `schema/models/argocd_settings.cue` | `_argocdNamespaces` and the API settings |
 | `schema/pudl/rules/argocd_pack.cue` | Target host, cluster and workload joins, inspector rows |
 | `schema/pudl/rules/argocd_graph.cue` | Edges and edge types |
 | `populators/argocd/*.json` | Fixtures: `kubectl get -o json` Lists, and hostile Lists |
@@ -63,11 +64,47 @@ and writes one `argocd.#Cluster` record per cluster Secret, with `cluster`,
 in-cluster server). Nothing else of the Secret is stored. The record draws
 no graph node.
 
+## The API collectors
+
+`argocd-api-applications` and `argocd-api-applicationsets` read the same
+objects from the Argo CD API server instead of kubectl: `GET
+/api/v1/applications` and `GET /api/v1/applicationsets`. Use them when
+pudl can reach the Argo CD server but not the cluster it runs in. They
+shape each item with the same allow-list transforms, keep the same
+namespaces and give every record `_argocdAPICluster` as `cluster`. So an
+object read from either source gives the same record and the same
+identity, and the two unify. They declare `complete: false`: the account
+sees only the Applications its RBAC policy allows.
+
+The collectors send GET requests only, and only to `_argocdAPI`. They read
+the token from `PUDL_ARGOCD_TOKEN` and send it as `Authorization: Bearer`.
+The token is never a setting and is never stored. Make it an API key of a
+local account with the `apiKey` capability and an RBAC policy that grants
+`applications, get` and `applicationsets, get`. pudl never calls the
+`managed-resources` or `manifests` endpoints, which serve live manifests.
+
+A guard runs before any other request. It reads `/api/v1/session/userinfo`
+and asks `/api/v1/account/can-i/applications/<action>/*/*` for `update`,
+`delete` and `sync`. It passes only when the token's account is
+`_argocdAPIAccount` and Argo CD answers `no` to all three. Otherwise pudl
+sends nothing else. can-i checks one object: `*/*` is every project and
+every Application. A policy that grants an action on one project only does
+not match `*/*`, so the guard does not see it. Keep the account's policy
+read-only.
+
+```bash
+export PUDL_ARGOCD_TOKEN=...   # an API key of _argocdAPIAccount
+pudl check argocd-api-applications argocd-api-applicationsets
+```
+
 ## Settings
 
 | Setting | File and package | Default | Meaning |
 | --- | --- | --- | --- |
 | `_argocdNamespaces` | any file of package `models`, e.g. `schema/settings.cue` | `["argocd"]` | The namespaces whose objects are kept. The collectors list every namespace; `[]` keeps all of them (Applications in any namespace) |
+| `_argocdAPI` | any file of package `models`, e.g. `schema/settings.cue` | none | The Argo CD API server origin, `https://host[:port]`. The API collectors refuse to run until it is set |
+| `_argocdAPIAccount` | the same | none | The local account whose API key is in `PUDL_ARGOCD_TOKEN`. The guard refuses a token of any other account |
+| `_argocdAPICluster` | the same | none | The API server host of the cluster Argo CD runs in, as the Kubernetes pack's cluster record names it. The API records get it as `cluster` |
 | `_argocdImageParameters` | a file of package `argocd`, e.g. `schema/argocd/settings.cue` | `["image.name", "image.tag", "image.repository"]` | Helm parameters whose values are kept |
 
 ## Records and redaction
