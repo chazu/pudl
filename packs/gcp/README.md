@@ -475,6 +475,9 @@ relationships (rules in `schema/pudl/rules/gcp_graph.cue`):
 | `iam_binding` | member → the IAM policy of the project or resource that grants it (role as a property) |
 | `in_cluster` | Kubernetes deployment → its GKE cluster (matched by project, location and name) |
 | `grants_on` | IAM policy → the resource it is attached to (project, bucket, compute resource, service account, topic, KMS key) |
+| `in_folder`, `in_organization` | folder → its parent folder or organization |
+| `enforced_on` | hierarchical firewall policy → each organization or folder it is associated with |
+| `set_on` | organization policy → the organization, folder or project it is set on (a project stays a reference: the policy names it by number) |
 
 A reference to something the pack did not collect (a forwarding rule, a VPN
 tunnel, the Compute Engine default service account, a project) is drawn as
@@ -483,7 +486,10 @@ tunnel, the Compute Engine default service account, a project) is drawn as
 Registry have no edge. A push endpoint is redacted when stored; its origin
 (`pushConfig.pushEndpointOrigin`: scheme and host, no credentials, path or
 query) is kept to match it to a Cloud Run service. A service mapped to a
-custom domain does not match.
+custom domain does not match. Organizations and folders have the admin
+role (a folder's parent edges are `in_folder` and `in_organization`), so
+they open the administrative overview. Projects are not placed under
+folders: no collector records a project's ancestry.
 
 ### Same resource from other sources
 

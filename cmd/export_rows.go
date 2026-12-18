@@ -151,6 +151,10 @@ func runExportRows(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("export %s (%s): %w", export.Name, export.Source, err)
 	}
+	if doc.SummaryErr != nil {
+		fmt.Fprintf(errw(), "⚠️  Export %s (%s): the summary failed to evaluate, so it prints no lines: %v\n",
+			export.Name, export.Source, doc.SummaryErr)
+	}
 	found, err := doc.Secrets()
 	if err != nil {
 		return err

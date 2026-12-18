@@ -84,6 +84,31 @@ func TestRenderRejectsAnOutThatIsNotADocument(t *testing.T) {
 	}
 }
 
+// A summary that fails to evaluate does not stop the export: the document
+// keeps every row and SummaryErr holds the CUE error.
+func TestRenderKeepsTheDocumentWhenTheSummaryFails(t *testing.T) {
+	dir := t.TempDir()
+	writeDecl(t, dir, "x.cue", `exports: {
+	missing: {query: "r", shape: {in: _, out: [for r in in {r.id}], summary: in[0].nope}, format: "json"}
+	interp:  {query: "r", shape: {in: _, out: [for r in in {r.id}], summary: ["first \(in[0].nope)"]}, format: "json"}
+	index:   {query: "r", shape: {in: _, out: [for r in in {r.id}], summary: ["\(in[5].id)"]}, format: "json"}
+}`)
+	exports, err := Load(dir)
+	require.NoError(t, err)
+	for name, want := range map[string]string{
+		"missing": "exports.missing.shape.summary: undefined field: nope",
+		"interp":  "exports.interp.shape.summary.0: invalid interpolation: undefined field: nope",
+		"index":   "exports.index.shape.summary.0: invalid interpolation: index out of range [5] with length 2",
+	} {
+		doc, err := exports[name].Render([]map[string]any{{"id": "b"}, {"id": "a"}})
+		require.NoError(t, err, name)
+		assert.JSONEq(t, `["a","b"]`, string(doc.Bytes), name)
+		assert.Empty(t, doc.Summary, name)
+		require.Error(t, doc.SummaryErr, name)
+		assert.Contains(t, doc.SummaryErr.Error(), want, name)
+	}
+}
+
 func TestDocumentSecrets(t *testing.T) {
 	// A well-known documentation key ID, not a credential.
 	doc := &Document{Bytes: []byte(`{"items":[{"key":"AKIAIOSFODNN7EXAMPLE"}]}`)}

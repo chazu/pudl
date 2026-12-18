@@ -25,6 +25,15 @@ exports: "addresses": {
 	}
 	format: "json"
 }
+exports: "summarybad": {
+	query: "host_address"
+	shape: {
+		in: _
+		out: [for r in in {r.host}]
+		summary: in[0].missing
+	}
+	format: "json"
+}
 exports: "zoned": {
 	query: "host_address"
 	with: zones: "zone_owner"
@@ -166,4 +175,21 @@ func TestExportRowsWithRelation(t *testing.T) {
 	got, err := os.ReadFile(out)
 	require.NoError(t, err)
 	assert.JSONEq(t, `[{"host":"edge","owner":"edge-team"}]`, string(got))
+}
+
+// A summary that fails to evaluate is a warning on stderr: the document is
+// still written with every row.
+func TestExportRowsSummaryFailureWarns(t *testing.T) {
+	exportRowsWorkspace(t)
+	out := filepath.Join(t.TempDir(), "hosts.json")
+
+	r := runCLI(t, "export", "rows", "summarybad", "--out", out)
+	require.NoError(t, r.Err, r.Stderr)
+	assert.Contains(t, r.Stderr, "Export summarybad (")
+	assert.Contains(t, r.Stderr, "addresses.cue): the summary failed to evaluate")
+	assert.Contains(t, r.Stderr, "exports.summarybad.shape.summary: undefined field: missing")
+	got, err := os.ReadFile(out)
+	require.NoError(t, err)
+	assert.JSONEq(t, `["api","edge","web"]`, string(got))
+	assert.Contains(t, r.Stdout, "Wrote 3 row(s) of host_address to ")
 }
