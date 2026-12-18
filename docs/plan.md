@@ -16,6 +16,26 @@ and `public_at`. The field names come from Cloudflare's API docs and were
 not checked against a live account. See
 `implog/S-df86-cloudflare-tunnel-routes-r2-domains.md` (`pudl-2nnb`).
 
+### Kubernetes Nodes linked to GCE and EC2 instances (2026-12-18)
+
+A Kubernetes Node and the VM its `spec.providerID` names are one resource
+(`same_resource` kind `cloud.vm`, built in). `k8s.#Node` reads GCE project,
+zone and name from `gce://project/zone/name`, and zone and instance ID from
+`aws:///zone/i-...`. `gcp.#ComputeInstance` and `aws.#EC2Instance` declare
+the same keys. Other providers yield no key. Graph and key values take a
+new `match` option: a regular expression whose one capture group is the
+value. See `implog/S-a530-k8s-node-vm-link.md` (`pudl-0qh`).
+
+### GCP graph: folder, organization and policy edges (2026-12-18)
+
+`pudl-q4v.21`: the GCP pack's graph places a folder `in_folder` or
+`in_organization` its parent, draws a hierarchical firewall policy
+`enforced_on` each associated organization or folder, and an organization
+policy `set_on` its organization, folder or project. A project stays a
+reference, because the policy names it by number. Organizations and folders
+have the admin role. Projects are not placed under folders. See
+`implog/2026_12_18_gcp_hierarchy_graph.md`.
+
 ### Export rows: a summary that fails to evaluate warns (2026-12-18)
 
 `pudl export rows` dropped a `shape.summary` that referred to a missing

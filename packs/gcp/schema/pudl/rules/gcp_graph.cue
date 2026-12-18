@@ -317,6 +317,32 @@ gcp_graph_iam_policy_resource: {
 	body: [{rel: "gcp_iam_policy_resource", args: {resource_id: "$R", target: "$T"}}]
 }
 
+// ---- Resource hierarchy ----
+// A folder sits in its parent folder or organization. Projects are the
+// synthetic gcp.project type: no collector records a project's ancestry,
+// so projects are not placed under folders.
+gcp_graph_folder_in_folder: {
+	head: {rel: "graph_edge", args: {type: "in_folder", source: "$R", target: "$P", basis: "observed"}}
+	body: [{rel: "gcp_folder", args: {resource_id: "$R", parent: "$P", parent_kind: "folders"}}]
+}
+gcp_graph_folder_in_organization: {
+	head: {rel: "graph_edge", args: {type: "in_organization", source: "$R", target: "$P", basis: "observed"}}
+	body: [{rel: "gcp_folder", args: {resource_id: "$R", parent: "$P", parent_kind: "organizations"}}]
+}
+// A hierarchical firewall policy is enforced on each organization or folder
+// it is associated with.
+gcp_graph_firewall_policy_association: {
+	head: {rel: "graph_edge", args: {type: "enforced_on", source: "$R", target: "$T", basis: "observed"}}
+	body: [{rel: "gcp_firewall_policy_association", args: {resource_id: "$R", target: "$T"}}]
+}
+// An organization policy is set on its organization, folder or project. The
+// policy names a project by number (projects/N), which no record resolves,
+// so that end stays a reference.
+gcp_graph_org_policy_resource: {
+	head: {rel: "graph_edge", args: {type: "set_on", source: "$R", target: "$T", basis: "observed"}}
+	body: [{rel: "gcp_org_policy", args: {resource_id: "$R", resource: "$T"}}]
+}
+
 // Graph vocabulary for this pack (facts: rules with no body). Every edge
 // type above is a pudl built-in (pudl/rules/graph_vocabulary.cue). A
 // record's project names a gcp.project, which the pack does not collect, so
@@ -334,3 +360,7 @@ graph_edge_type_pushes_to: {head: {rel: "graph_edge_type", args: {type: "pushes_
 	label: "pushes to", meaning: "A push subscription delivers messages to this endpoint. Delivery success is not observed."}}}
 graph_edge_type_runs_image: {head: {rel: "graph_edge_type", args: {type: "runs_image", category: "dependency",
 	label: "runs image", meaning: "Configured to run this container image (any tag or digest of it)."}}}
+graph_edge_type_enforced_on: {head: {rel: "graph_edge_type", args: {type: "enforced_on", category: "security",
+	label: "enforced on", meaning: "Hierarchical firewall policy is associated with this organization or folder; its rules apply to the VPC networks below it. Rule priorities are not evaluated."}}}
+graph_edge_type_set_on: {head: {rel: "graph_edge_type", args: {type: "set_on", category: "security",
+	label: "set on", meaning: "Organization policy is set on this resource. Inheritance and the effective policy are not evaluated."}}}

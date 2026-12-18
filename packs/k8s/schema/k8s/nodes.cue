@@ -48,7 +48,21 @@ _k8sClusterScopedArgs: {
 		// detector names such as FrequentContainerdRestart), not secrets.
 		// Messages are free text and stay scanned.
 		secret_scan_ignore: ["status.conditions[*].type", "status.conditions[*].reason"]
-		same_resource: [{kind: "k8s.object", key: uid: "metadata.uid"}]
+		// spec.providerID names the node's VM: gce://project/zone/name links
+		// it to a gcp.#ComputeInstance, aws:///zone/i-... to an
+		// aws.#EC2Instance. Other providers yield no cloud.vm key.
+		same_resource: [
+			{kind: "k8s.object", key: uid: "metadata.uid"},
+			{kind: "cloud.vm", key: {
+				project: {path: "spec.providerID", match: "^gce://([^/]+)/[^/]+/[^/]+$"}
+				zone: {path: "spec.providerID", match: "^gce://[^/]+/([^/]+)/[^/]+$"}
+				name: {path: "spec.providerID", match: "^gce://[^/]+/[^/]+/([^/]+)$"}
+			}},
+			{kind: "cloud.vm", key: {
+				zone: {path: "spec.providerID", match: "^aws:///([^/]+)/i-[0-9a-f]+$"}
+				instance_id: {path: "spec.providerID", match: "^aws:///[^/]+/(i-[0-9a-f]+)$"}
+			}},
+		]
 		// provider_id names the node's VM (gce://project/zone/name,
 		// aws:///zone/i-...); "" when the cloud provider sets none.
 		facts: k8s_node: args: _k8sClusterScopedArgs & {
