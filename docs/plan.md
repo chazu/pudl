@@ -14,6 +14,25 @@ the same keys. Other providers yield no key. Graph and key values take a
 new `match` option: a regular expression whose one capture group is the
 value. See `implog/S-a530-k8s-node-vm-link.md` (`pudl-0qh`).
 
+### GCP graph: folder, organization and policy edges (2026-12-18)
+
+`pudl-q4v.21`: the GCP pack's graph places a folder `in_folder` or
+`in_organization` its parent, draws a hierarchical firewall policy
+`enforced_on` each associated organization or folder, and an organization
+policy `set_on` its organization, folder or project. A project stays a
+reference, because the policy names it by number. Organizations and folders
+have the admin role. Projects are not placed under folders. See
+`implog/2026_12_18_gcp_hierarchy_graph.md`.
+
+### Export rows: a summary that fails to evaluate warns (2026-12-18)
+
+`pudl export rows` dropped a `shape.summary` that referred to a missing
+field and printed nothing. Now every summary that fails to evaluate gives
+a warning on stderr with the export name, its file and the CUE error. The
+document is still written with every row. `rowexport.Document.SummaryErr`
+holds the error. See `implog/S-7a47-export-summary-warning.md`
+(`pudl-0ca9`).
+
 ### CUE library upgraded to v0.18.1 (2026-12-18)
 
 pudl now builds against `cuelang.org/go v0.18.1` (was v0.16.0). From

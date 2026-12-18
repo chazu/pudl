@@ -21,6 +21,7 @@ _gcpHierarchyName: =~"^(organizations|folders)/[0-9]+$"
 		review: status: "draft"
 		graph: {name: "displayName", refs: [{path: "name"}]}
 		graph: display: {code: "ORG", label: "Organization", class: "admin"}
+		graph: admin: {}
 		facts: gcp_organization: args: {name: "name", display_name: "displayName"}
 	}
 	name:           =~"^organizations/[0-9]+$" @pudl(match)
@@ -41,7 +42,15 @@ _gcpHierarchyName: =~"^(organizations|folders)/[0-9]+$"
 		review: status: "draft"
 		graph: {name: "displayName", refs: [{path: "name"}]}
 		graph: display: {code: "FLDR", label: "Folder", class: "admin"}
-		facts: gcp_folder: args: {name: "name", display_name: "displayName", parent: "parent", state: "lifecycleState"}
+		graph: admin: parent: ["in_folder", "in_organization"]
+		facts: gcp_folder: args: {
+			name:         "name"
+			display_name: "displayName"
+			parent:       "parent"
+			state:        "lifecycleState"
+			// "organizations" or "folders": what kind of node the parent is.
+			parent_kind: {path: "parent", rewrite: [{match: "^(organizations|folders)/.*$", replace: "$1"}]}
+		}
 	}
 	name:           =~"^folders/[0-9]+$" @pudl(match)
 	parent:         _gcpHierarchyName

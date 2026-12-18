@@ -443,6 +443,10 @@ pudl export rows addresses zone=internal --out ~/exports/addresses.json
   list of all rows, sorted. `out` is the whole document: a concrete object
   or list. Name each field you want in `out`, so the shape is an allow list.
 - `{out}` in a summary line becomes the path of the written file.
+- If `summary` fails to evaluate (for example, it refers to a missing
+  field), the command prints the CUE error on stderr as a warning. It still
+  writes the document, but prints no summary lines. A summary that is not
+  a list of strings is an error.
 - Constraints filter the rows, with the same syntax as `pudl query`.
 - `--out` is required. The command refuses a path inside the workspace or
   inside any git work tree, because the file names live resources.
