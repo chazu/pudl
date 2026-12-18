@@ -30,7 +30,7 @@ func (si *SchemaInferrer) tiedAlternatives(candidates []CandidateScore, won int,
 			continue
 		}
 		checks++
-		if si.unifyError(schema, jsonBytes, dataByCtx) == nil {
+		if si.unifyError(si.contexts[c.Schema], schema, jsonBytes, dataByCtx) == nil {
 			out = append(out, schemaname.Normalize(c.Schema))
 		}
 	}

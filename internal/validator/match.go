@@ -14,6 +14,8 @@ import (
 type MatchRule struct {
 	Path       fieldpath.Path
 	Constraint cue.Value
+	// ctx is the context that built Constraint.
+	ctx *cue.Context
 }
 
 // decodeMatch collects the type's `@pudl(match)` fields: required fields, at
@@ -23,8 +25,8 @@ type MatchRule struct {
 // (or a descendant) or rejects it, and never falls back to a generic schema.
 // A malformed attribute records MatchError, which CheckModuleIntegrity
 // reports as a load error.
-func decodeMatch(schema cue.Value, meta *SchemaMetadata) {
-	rules, err := matchRules(schema, nil)
+func decodeMatch(ctx *cue.Context, schema cue.Value, meta *SchemaMetadata) {
+	rules, err := matchRules(ctx, schema, nil)
 	if err != nil {
 		meta.MatchError = fmt.Sprintf("@pudl(match): %v", err)
 		return
@@ -32,7 +34,7 @@ func decodeMatch(schema cue.Value, meta *SchemaMetadata) {
 	meta.Match = rules
 }
 
-func matchRules(v cue.Value, prefix []string) ([]MatchRule, error) {
+func matchRules(ctx *cue.Context, v cue.Value, prefix []string) ([]MatchRule, error) {
 	if v.IncompleteKind()&cue.StructKind == 0 {
 		return nil, nil
 	}
@@ -49,10 +51,10 @@ func matchRules(v cue.Value, prefix []string) ([]MatchRule, error) {
 			return nil, fmt.Errorf("%s: %w", strings.Join(keys, "."), err)
 		}
 		if marked {
-			rules = append(rules, MatchRule{Path: fieldpath.FromKeys(keys...), Constraint: field})
+			rules = append(rules, MatchRule{Path: fieldpath.FromKeys(keys...), Constraint: field, ctx: ctx})
 			continue
 		}
-		nested, err := matchRules(field, keys)
+		nested, err := matchRules(ctx, field, keys)
 		if err != nil {
 			return nil, err
 		}
@@ -97,7 +99,7 @@ func (m SchemaMetadata) Claims(data interface{}) bool {
 		if !ok {
 			return false
 		}
-		got := rule.Constraint.Context().Encode(value)
+		got := rule.ctx.Encode(value)
 		if rule.Constraint.Unify(got).Validate(cue.Concrete(true)) != nil {
 			return false
 		}

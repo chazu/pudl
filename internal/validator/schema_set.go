@@ -16,9 +16,12 @@ import (
 // The inferrer and the chain validator each used to carry their own copy of
 // this merge loop, and both skipped a failed path with a bare `continue`.
 type SchemaSet struct {
-	Loaders  []*CUEModuleLoader
-	Modules  map[string]*LoadedModule
-	Schemas  map[string]cue.Value
+	Loaders []*CUEModuleLoader
+	Modules map[string]*LoadedModule
+	Schemas map[string]cue.Value
+	// Contexts maps each schema to the CUE context that built it. Compile
+	// data for unification with a schema in that schema's context.
+	Contexts map[string]*cue.Context
 	Metadata map[string]SchemaMetadata
 	Sources  map[string]string
 	Shadowed map[string][]string
@@ -38,6 +41,7 @@ func LoadSchemaSet(schemaPaths []string) *SchemaSet {
 	set := &SchemaSet{
 		Modules:  make(map[string]*LoadedModule),
 		Schemas:  make(map[string]cue.Value),
+		Contexts: make(map[string]*cue.Context),
 		Metadata: make(map[string]SchemaMetadata),
 		Sources:  make(map[string]string),
 		Shadowed: make(map[string][]string),
@@ -67,6 +71,7 @@ func LoadSchemaSet(schemaPaths []string) *SchemaSet {
 		for name, val := range loader.GetAllSchemas(modules) {
 			if _, exists := set.Schemas[name]; !exists {
 				set.Schemas[name] = val
+				set.Contexts[name] = loader.Context()
 				set.Sources[name] = sp
 			} else if set.Sources[name] != sp {
 				set.Shadowed[name] = append(set.Shadowed[name], sp)

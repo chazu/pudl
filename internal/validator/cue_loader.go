@@ -38,6 +38,12 @@ func NewCUEModuleLoader(schemaPath string) *CUEModuleLoader {
 	}
 }
 
+// Context returns the CUE context that builds every value this loader loads.
+// Compile data for unification with a loaded schema in this context.
+func (loader *CUEModuleLoader) Context() *cue.Context {
+	return loader.ctx
+}
+
 // SetVerbose enables or disables verbose logging
 func (loader *CUEModuleLoader) SetVerbose(verbose bool) {
 	loader.verbose = verbose
@@ -280,7 +286,7 @@ func (loader *CUEModuleLoader) createModuleFromInstance(inst *build.Instance, va
 		// Set the IsListType field based on structural detection
 		meta.IsListType = isListType
 		if !isListType && !meta.IsPolicy() {
-			decodeMatch(schemaValue, &meta)
+			decodeMatch(loader.ctx, schemaValue, &meta)
 		}
 		metadata[canonicalName] = meta
 	}

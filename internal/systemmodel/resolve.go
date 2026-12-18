@@ -42,7 +42,8 @@ func ResolveTemplate(dirs []string, name string) (*ModelTemplate, error) {
 // returns nil when none matches there, and an error when the match is invalid
 // or ambiguous.
 func ResolveTemplateIn(dir, name string) (*ModelTemplate, error) {
-	modules, err := validator.SharedLoader(dir).LoadAllModules()
+	loader := validator.SharedLoader(dir)
+	modules, err := loader.LoadAllModules()
 	if err != nil {
 		return nil, fmt.Errorf("load schemas in %s: %w", dir, err)
 	}
@@ -56,7 +57,7 @@ func ResolveTemplateIn(dir, name string) (*ModelTemplate, error) {
 			if !ok {
 				continue
 			}
-			template, templateErr := NewTemplate(value, TemplateOrigin{
+			template, templateErr := NewTemplate(loader.Context(), value, TemplateOrigin{
 				Definition: schemaName, SchemaName: schemaName, LoadDir: mod.LoadPath,
 				PUDLRoot: filepath.Dir(dir),
 			})

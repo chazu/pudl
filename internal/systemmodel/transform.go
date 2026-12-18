@@ -240,11 +240,9 @@ func fillIn(v cue.Value, record any) (cue.Value, error) {
 	if err != nil {
 		return cue.Value{}, err
 	}
-	in := v.Context().BuildExpr(expr)
-	if err := in.Err(); err != nil {
-		return cue.Value{}, err
-	}
-	return v.FillPath(transformIn, in), nil
+	// FillPath builds expr in v's own context. Extract makes only JSON
+	// literals, so expr has no references to resolve at the in path.
+	return v.FillPath(transformIn, expr), nil
 }
 
 // Fill binds in to a JSON value of any shape and returns the whole filled

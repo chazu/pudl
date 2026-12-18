@@ -21,6 +21,7 @@ type SchemaInferrer struct {
 	loaders     []*validator.CUEModuleLoader
 	modules     map[string]*validator.LoadedModule
 	schemas     map[string]cue.Value
+	contexts    map[string]*cue.Context
 	metadata    map[string]validator.SchemaMetadata
 	graph       *InheritanceGraph
 	schemaPaths []string
@@ -60,6 +61,7 @@ func (si *SchemaInferrer) apply(set *validator.SchemaSet) {
 	si.loaders = set.Loaders
 	si.modules = set.Modules
 	si.schemas = set.Schemas
+	si.contexts = set.Contexts
 	si.metadata = set.Metadata
 	si.graph = BuildInheritanceGraph(set.Metadata)
 	si.loadErrors = set.Errors
@@ -169,7 +171,7 @@ func (si *SchemaInferrer) infer(data interface{}, hints InferenceHints, explain 
 		}
 
 		// Attempt CUE unification
-		unifyErr := si.unifyError(schema, jsonBytes, dataByCtx)
+		unifyErr := si.unifyError(si.contexts[candidate.Schema], schema, jsonBytes, dataByCtx)
 		if unifyErr != nil && claimed != nil && (claimErr == nil || si.metadata[candidate.Schema].Claims(data)) {
 			claimErr = &ClaimError{Schema: candidate.Schema, Err: unifyErr}
 		}
@@ -218,9 +220,8 @@ func (si *SchemaInferrer) infer(data interface{}, hints InferenceHints, explain 
 // Returns true if the data validates against the schema. dataByCtx memoizes
 // the compiled data per CUE context for the duration of one Infer call.
 
-func (si *SchemaInferrer) unifyError(schema cue.Value, jsonBytes []byte, dataByCtx map[*cue.Context]cue.Value) error {
-	// Get the CUE context from the schema
-	ctx := schema.Context()
+func (si *SchemaInferrer) unifyError(ctx *cue.Context, schema cue.Value, jsonBytes []byte, dataByCtx map[*cue.Context]cue.Value) error {
+	// ctx is the context that built schema
 	if ctx == nil {
 		return fmt.Errorf("schema context unavailable")
 	}
@@ -303,6 +304,16 @@ func (si *SchemaInferrer) GetSchemaValue(schemaName string) (cue.Value, bool) {
 
 	value, exists := si.schemas[schemaname.Normalize(schemaName)]
 	return value, exists
+}
+
+// GetSchemaContext returns the CUE context that built the named schema's
+// value. Compile data for unification with that value in this context.
+func (si *SchemaInferrer) GetSchemaContext(schemaName string) (*cue.Context, bool) {
+	si.mu.RLock()
+	defer si.mu.RUnlock()
+
+	ctx, exists := si.contexts[schemaname.Normalize(schemaName)]
+	return ctx, exists
 }
 
 // GetInheritanceGraph returns the schema inheritance graph.

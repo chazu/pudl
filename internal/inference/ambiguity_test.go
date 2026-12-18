@@ -20,6 +20,7 @@ func TestTraceReportsTiedAlternativesFromOtherFamilies(t *testing.T) {
 	open := ctx.CompileString(`{project: string, name: string, ...}`)
 	si := &SchemaInferrer{
 		schemas:  map[string]cue.Value{"gcp.#Route": open, "gcp.#Router": open, "gcp.#RouteChild": open, "pudl/core.#Item": ctx.CompileString(`{...}`)},
+		contexts: map[string]*cue.Context{"gcp.#Route": ctx, "gcp.#Router": ctx, "gcp.#RouteChild": ctx, "pudl/core.#Item": ctx},
 		metadata: meta, graph: BuildInheritanceGraph(meta), sources: map[string]string{}, shadowed: map[string][]string{},
 	}
 	data := map[string]any{"project": "p", "name": "r"}

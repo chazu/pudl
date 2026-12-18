@@ -9,14 +9,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func compileTemplate(t *testing.T, source, name string) cue.Value {
+func compileTemplate(t *testing.T, source, name string) (*cue.Context, cue.Value) {
 	t.Helper()
 	ctx := cuecontext.New()
 	value := ctx.CompileString(schemaCUE+"\n"+source, cue.Filename("template.cue"))
 	require.NoError(t, value.Err())
 	instance := value.LookupPath(cue.ParsePath(name))
 	require.True(t, instance.Exists())
-	return instance
+	return ctx, instance
 }
 
 const appTemplateSource = `
@@ -28,13 +28,13 @@ app: #SystemModel & {
 }`
 
 func TestModelTemplateDecodesConcreteModel(t *testing.T) {
-	value := compileTemplate(t, appTemplateSource, "app")
-	template, err := NewTemplate(value, TemplateOrigin{SchemaName: "models.#App", LoadDir: "/models"})
+	ctx, value := compileTemplate(t, appTemplateSource, "app")
+	template, err := NewTemplate(ctx, value, TemplateOrigin{SchemaName: "models.#App", LoadDir: "/models"})
 	require.NoError(t, err)
 	assert.Equal(t, "app", template.Name)
 	assert.Equal(t, "/models", template.Origin.LoadDir)
 	assert.Equal(t, []string{"network"}, template.DependsOn)
-	assert.Same(t, value.Context(), template.Context())
+	assert.Same(t, ctx, template.Context())
 
 	model, err := template.Model()
 	require.NoError(t, err)
@@ -65,7 +65,8 @@ func TestModelTemplateConcretenessExemptsOnlyTransforms(t *testing.T) {
 		"incomplete name":    `m: #SystemModel & {name: string, populate: runs: [{argv: ["true"]}]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			template, err := NewTemplate(compileTemplate(t, src, "m"), TemplateOrigin{})
+			ctx, value := compileTemplate(t, src, "m")
+			template, err := NewTemplate(ctx, value, TemplateOrigin{})
 			if err != nil {
 				return // rejected even earlier
 			}
@@ -74,7 +75,8 @@ func TestModelTemplateConcretenessExemptsOnlyTransforms(t *testing.T) {
 		})
 	}
 	ok := `m: #SystemModel & {name: "m", populate: runs: [{argv: ["true"], transform: {in: _, out: in}}]}`
-	template, err := NewTemplate(compileTemplate(t, ok, "m"), TemplateOrigin{})
+	ctx, value := compileTemplate(t, ok, "m")
+	template, err := NewTemplate(ctx, value, TemplateOrigin{})
 	require.NoError(t, err)
 	model, err := template.Model()
 	require.NoError(t, err)

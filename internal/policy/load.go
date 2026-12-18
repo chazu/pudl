@@ -19,6 +19,8 @@ const SchemaTypePolicy = validator.SchemaTypePolicy
 type Source interface {
 	redact.Source
 	GetSchemaValue(name string) (cue.Value, bool)
+	// GetSchemaContext returns the CUE context that built the named schema.
+	GetSchemaContext(name string) (*cue.Context, bool)
 }
 
 // Policy is a loaded, checked policy.
@@ -41,8 +43,10 @@ type Policy struct {
 
 // member is one schema of a policy's chain with its loaded CUE value.
 type member struct {
-	name     string
-	value    cue.Value
+	name  string
+	value cue.Value
+	// ctx is the context that built value.
+	ctx      *cue.Context
 	isPolicy bool
 }
 
@@ -92,7 +96,8 @@ func loadPolicy(src Source, sensitive *redact.Registry, name string, meta valida
 	for _, m := range p.Chain {
 		mmeta, ok := src.GetSchemaMetadata(m)
 		value, found := src.GetSchemaValue(m)
-		if !ok || !found {
+		ctx, hasCtx := src.GetSchemaContext(m)
+		if !ok || !found || !hasCtx {
 			return nil, fmt.Errorf("base schema %s is not loaded", m)
 		}
 		isPolicy := mmeta.SchemaType == SchemaTypePolicy
@@ -102,7 +107,7 @@ func loadPolicy(src Source, sensitive *redact.Registry, name string, meta valida
 		if m != name && isPolicy && p.Extends == "" && p.Type == "" {
 			p.Extends = m
 		}
-		p.members = append(p.members, member{name: m, value: value, isPolicy: isPolicy})
+		p.members = append(p.members, member{name: m, value: value, ctx: ctx, isPolicy: isPolicy})
 	}
 	if p.Type == "" {
 		return nil, fmt.Errorf("base_schema chain %v does not reach a type schema", p.Chain)

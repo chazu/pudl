@@ -11,7 +11,7 @@ import (
 func TestInferenceTracePreservesCascadeAndReportsOnlyPaths(t *testing.T) {
 	ctx := cuecontext.New()
 	meta := map[string]validator.SchemaMetadata{"thing.#Thing": {SchemaType: "base", ResourceType: "thing"}, "pudl/core.#Item": {SchemaType: "catchall", ResourceType: "unknown"}}
-	si := &SchemaInferrer{schemas: map[string]cue.Value{"thing.#Thing": ctx.CompileString(`{name: string, serial: int, ...}`), "pudl/core.#Item": ctx.CompileString(`{...}`)}, metadata: meta, graph: BuildInheritanceGraph(meta), sources: map[string]string{"thing.#Thing": "repo"}, shadowed: map[string][]string{"thing.#Thing": {"global"}}}
+	si := &SchemaInferrer{schemas: map[string]cue.Value{"thing.#Thing": ctx.CompileString(`{name: string, serial: int, ...}`), "pudl/core.#Item": ctx.CompileString(`{...}`)}, contexts: map[string]*cue.Context{"thing.#Thing": ctx, "pudl/core.#Item": ctx}, metadata: meta, graph: BuildInheritanceGraph(meta), sources: map[string]string{"thing.#Thing": "repo"}, shadowed: map[string][]string{"thing.#Thing": {"global"}}}
 	for _, data := range []any{map[string]any{"name": "x", "serial": 1}, map[string]any{"name": 42, "secret": "do-not-copy-this"}} {
 		hints := InferenceHints{DeclaredSchema: "thing"}
 		plain, err := si.Infer(data, hints)

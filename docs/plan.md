@@ -14,9 +14,13 @@ the current language version (as `CompileString` does) rejected them.
 `#CommandObserve` now embeds the open `_commandSource`, and
 `#CommandSource` is defined from it. Workspace `cue.mod/module.cue` files
 stay at `language: version: "v0.16.0"`: a raise to v0.18.0 changes how
-user and pack schemas close, and is a separate migration. The
-`cue.Value.Context` deprecation (v0.17) has a lint exclusion until the
-call sites move to their own contexts.
+user and pack schemas close, and is a separate migration.
+
+The deprecated `cue.Value.Context` (v0.17) is no longer used, and its lint
+exclusion is gone. The schema loader records the context that built each
+schema (`SchemaSet.Contexts`). Validation, inference and policies compile
+record data in that context. `systemmodel.NewTemplate` takes the context
+from its caller.
 
 ### Pulumi and Cloudflare packs: Cloudflare in IaC coverage and the import file (2026-12-03)
 

@@ -133,7 +133,7 @@ func (s *Set) conflicts(p *Policy, raw []byte, data any, f *findings) error {
 	compiled := map[*cue.Context]cue.Value{}
 	for i := len(p.members) - 1; i >= 0; i-- {
 		m := p.members[i]
-		ctx := m.value.Context()
+		ctx := m.ctx
 		dv, ok := compiled[ctx]
 		if !ok {
 			dv = ctx.CompileBytes(raw)

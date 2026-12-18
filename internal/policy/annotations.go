@@ -17,7 +17,7 @@ import (
 // the policy fails to load instead.
 func checkAnnotations(p *Policy, root *node, rules map[string]*Rule) error {
 	for _, m := range p.members {
-		c := annotationCollector{ctx: m.value.Context()}
+		c := annotationCollector{ctx: m.ctx}
 		c.expr(m.value.Syntax(cue.Raw(), cue.Attributes(true), cue.Optional(true), cue.Definitions(true)), nil, true)
 		for _, a := range c.found {
 			if err := a.check(root, rules); err != nil {

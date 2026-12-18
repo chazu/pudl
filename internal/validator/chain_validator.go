@@ -16,6 +16,7 @@ type ChainValidator struct {
 	loaders     []*CUEModuleLoader
 	modules     map[string]*LoadedModule
 	schemas     map[string]cue.Value      // Flattened schema map for quick access
+	contexts    map[string]*cue.Context   // The CUE context that built each schema
 	metadata    map[string]SchemaMetadata // Flattened metadata map for quick access
 	schemaPaths []string
 	loadErrors  []SchemaLoadError
@@ -107,7 +108,7 @@ func (cv *ChainValidator) ValidateChain(data interface{}, intendedSchema string)
 			continue
 		}
 
-		schemaCtx := schema.Context()
+		schemaCtx := cv.contexts[schemaName]
 		dataValue, compiled := dataByCtx[schemaCtx]
 		if !compiled {
 			dataValue = schemaCtx.CompileBytes(jsonBytes)
@@ -365,6 +366,7 @@ func (cv *ChainValidator) apply(set *SchemaSet) {
 	cv.loaders = set.Loaders
 	cv.modules = set.Modules
 	cv.schemas = set.Schemas
+	cv.contexts = set.Contexts
 	cv.metadata = set.Metadata
 	cv.loadErrors = set.Errors
 	cv.cycles = set.Cycles

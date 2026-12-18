@@ -86,7 +86,7 @@ func listModelsIn(dir string) ([]ModelInfo, error) {
 			if !ok {
 				continue
 			}
-			template, templateErr := systemmodel.NewTemplate(val, systemmodel.TemplateOrigin{
+			template, templateErr := systemmodel.NewTemplate(loader.Context(), val, systemmodel.TemplateOrigin{
 				Definition: schemaName, SchemaName: schemaName, LoadDir: mod.LoadPath,
 				PUDLRoot: filepath.Dir(dir),
 			})

@@ -66,7 +66,8 @@ func TestLoadModelReadsHTTPPopulate(t *testing.T) {
 	assert.Equal(t, map[string]any{"stack": "acme/prod"}, run.Set)
 	require.NotNil(t, run.Transform)
 
-	template, err := NewTemplate(compileTemplate(t, httpModel, "stacks"), TemplateOrigin{})
+	ctx, value := compileTemplate(t, httpModel, "stacks")
+	template, err := NewTemplate(ctx, value, TemplateOrigin{})
 	require.NoError(t, err)
 	_, err = template.Model()
 	require.NoError(t, err, "the guard check and the item mapping are exempt from concreteness")

@@ -63,7 +63,7 @@ func openValidate(m member, dv cue.Value, raw []byte, data any) ([]cueerrors.Err
 		if err != nil {
 			return nil, fmt.Errorf("encode record: %w", err)
 		}
-		if dv = m.value.Context().CompileBytes(pruned); dv.Err() != nil {
+		if dv = m.ctx.CompileBytes(pruned); dv.Err() != nil {
 			return nil, fmt.Errorf("compile record: %w", dv.Err())
 		}
 	}

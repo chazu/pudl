@@ -51,7 +51,8 @@ func TestLoadModelReadsFallback(t *testing.T) {
 	assert.True(t, keep)
 	assert.Equal(t, "gcloud", out["source"])
 
-	template, err := NewTemplate(compileTemplate(t, fallbackModel, "assets"), TemplateOrigin{})
+	ctx, value := compileTemplate(t, fallbackModel, "assets")
+	template, err := NewTemplate(ctx, value, TemplateOrigin{})
 	require.NoError(t, err)
 	_, err = template.Model()
 	require.NoError(t, err, "fallback transforms are exempt from concreteness too")

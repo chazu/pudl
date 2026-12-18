@@ -25,9 +25,9 @@ type ModelTemplate struct {
 	DependsOn []string
 }
 
-// NewTemplate validates authoring metadata. The returned template is
-// in-memory only.
-func NewTemplate(value cue.Value, origin TemplateOrigin) (*ModelTemplate, error) {
+// NewTemplate validates authoring metadata. ctx is the context that built
+// value. The returned template is in-memory only.
+func NewTemplate(ctx *cue.Context, value cue.Value, origin TemplateOrigin) (*ModelTemplate, error) {
 	if err := rejectRetiredFields(value); err != nil {
 		return nil, err
 	}
@@ -45,7 +45,7 @@ func NewTemplate(value cue.Value, origin TemplateOrigin) (*ModelTemplate, error)
 		}
 	}
 	return &ModelTemplate{
-		value: value, context: value.Context(), Name: name, Origin: origin,
+		value: value, context: ctx, Name: name, Origin: origin,
 		DependsOn: dependsOn,
 	}, nil
 }

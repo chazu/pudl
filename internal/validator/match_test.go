@@ -17,7 +17,8 @@ func TestDecodeMatch(t *testing.T) {
 	...
 }`
 	var meta SchemaMetadata
-	decodeMatch(cuecontext.New().CompileString(firewall), &meta)
+	ctx := cuecontext.New()
+	decodeMatch(ctx, ctx.CompileString(firewall), &meta)
 	if meta.MatchError != "" || len(meta.Match) != 2 {
 		t.Fatalf("want 2 rules (optional fields are not claims), got %v (error %q)", meta.Match, meta.MatchError)
 	}
@@ -39,7 +40,7 @@ func TestDecodeMatch(t *testing.T) {
 	}
 
 	var bad SchemaMetadata
-	decodeMatch(cuecontext.New().CompileString(`{kind: "x" @pudl(match="yes")}`), &bad)
+	decodeMatch(ctx, ctx.CompileString(`{kind: "x" @pudl(match="yes")}`), &bad)
 	if !strings.Contains(bad.MatchError, "match takes no value") || bad.Match != nil {
 		t.Fatalf("want a match value error, got %q (rules %v)", bad.MatchError, bad.Match)
 	}

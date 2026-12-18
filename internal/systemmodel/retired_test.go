@@ -64,8 +64,8 @@ app: #SystemModel & {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			value := compileTemplate(t, tc.source, "app")
-			_, err := NewTemplate(value, TemplateOrigin{})
+			ctx, value := compileTemplate(t, tc.source, "app")
+			_, err := NewTemplate(ctx, value, TemplateOrigin{})
 			require.ErrorContains(t, err, tc.field)
 			require.ErrorContains(t, err, RetiredFieldsDoc)
 
