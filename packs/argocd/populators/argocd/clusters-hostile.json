@@ -1,0 +1,98 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "metadata": {
+    "resourceVersion": ""
+  },
+  "items": [
+    {
+      "apiVersion": "v1",
+      "kind": "Secret",
+      "metadata": {
+        "name": "repo-example-deploy",
+        "namespace": "argocd",
+        "uid": "c1000000-0000-4000-8000-0000000000fe",
+        "resourceVersion": "200100",
+        "creationTimestamp": "2026-11-01T10:00:00Z",
+        "labels": {
+          "argocd.argoproj.io/secret-type": "repository"
+        }
+      },
+      "type": "Opaque",
+      "data": {
+        "name": "RkFLRS1BUkdPLVJFUE8tU0VDUkVULU5BTUU=",
+        "url": "aHR0cHM6Ly9naXQuZXhhbXBsZS5jb20vZXhhbXBsZS1vcmcvZXhhbXBsZS1kZXBsb3kuZ2l0",
+        "server": "aHR0cHM6Ly9GQUtFLUFSR08tUkVQTy1TRUNSRVQtU0VSVkVSLmV4YW1wbGUuY29t",
+        "username": "RkFLRS1BUkdPLVJFUE8tU0VDUkVULVVTRVI=",
+        "password": "RkFLRS1BUkdPLVJFUE8tU0VDUkVULVBBU1NXT1JE"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Secret",
+      "metadata": {
+        "name": "cluster-hostile",
+        "namespace": "argocd",
+        "uid": "c1000000-0000-4000-8000-0000000000ff",
+        "resourceVersion": "200100",
+        "creationTimestamp": "2026-11-01T10:00:00Z",
+        "labels": {
+          "argocd.argoproj.io/secret-type": "cluster"
+        },
+        "annotations": {
+          "kubectl.kubernetes.io/last-applied-configuration": "{\"stringData\":{\"config\":\"FAKE-ARGO-SECRET-LAST-APPLIED\"}}",
+          "example.com/note": "FAKE-ARGO-SECRET-ANNOTATION"
+        },
+        "managedFields": [
+          {
+            "manager": "FAKE-ARGO-SECRET-MANAGED-FIELDS",
+            "operation": "Update"
+          }
+        ]
+      },
+      "type": "Opaque",
+      "data": {
+        "name": "aG9zdGlsZS1jbHVzdGVy",
+        "server": "aHR0cHM6Ly9GQUtFLUFSR08tU0VSVkVSLVVTRVI6RkFLRS1BUkdPLVNFUlZFUi1QQVNTV09SREBob3N0aWxlLmV4YW1wbGUuY29tOjQ0My8=",
+        "config": "eyJiZWFyZXJUb2tlbiI6ICJGQUtFLUFSR08tQ0xVU1RFUi1CRUFSRVIiLCAiYXdzQXV0aENvbmZpZyI6IHsiY2x1c3Rlck5hbWUiOiAiaG9zdGlsZSIsICJyb2xlQVJOIjogIkZBS0UtQVJHTy1DTFVTVEVSLVJPTEUifSwgImV4ZWNQcm92aWRlckNvbmZpZyI6IHsiY29tbWFuZCI6ICJGQUtFLUFSR08tQ0xVU1RFUi1FWEVDIiwgImVudiI6IHsiVE9LRU4iOiAiRkFLRS1BUkdPLUNMVVNURVItRVhFQy1FTlYifX0sICJ0bHNDbGllbnRDb25maWciOiB7ImtleURhdGEiOiAiRkFLRS1BUkdPLUNMVVNURVItS0VZIiwgImNlcnREYXRhIjogIkZBS0UtQVJHTy1DTFVTVEVSLUNFUlQifX0=",
+        "project": "RkFLRS1BUkdPLUNMVVNURVItUFJPSkVDVA==",
+        "namespaces": "RkFLRS1BUkdPLUNMVVNURVItTkFNRVNQQUNFUw==",
+        "clusterResources": "RkFLRS1BUkdPLUNMVVNURVItUkVTT1VSQ0VT",
+        "shard": "RkFLRS1BUkdPLUNMVVNURVItU0hBUkQ="
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Secret",
+      "metadata": {
+        "name": "cluster-undecodable",
+        "namespace": "argocd",
+        "uid": "c1000000-0000-4000-8000-0000000000fd",
+        "resourceVersion": "200100",
+        "creationTimestamp": "2026-11-01T10:00:00Z",
+        "labels": {
+          "argocd.argoproj.io/secret-type": "cluster"
+        }
+      },
+      "type": "Opaque",
+      "data": {
+        "server": "aHR0cHM6Ly8yMDMuMC4xMTMuMTA=",
+        "name": "!!FAKE-ARGO-NOT-BASE64!!"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Secret",
+      "type": "Opaque",
+      "metadata": {
+        "name": "unlabelled",
+        "namespace": "argocd",
+        "uid": "c1000000-0000-4000-8000-0000000000fc"
+      },
+      "data": {
+        "name": "RkFLRS1BUkdPLVVOTEFCRUxMRUQtTkFNRQ==",
+        "server": "aHR0cHM6Ly9GQUtFLUFSR08tVU5MQUJFTExFRC5leGFtcGxlLmNvbQ=="
+      }
+    }
+  ]
+}

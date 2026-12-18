@@ -15,3 +15,9 @@ description = "Pack and example install records: SHA-256 digests of installed fi
 paths = ['''^\.pudl/\.(examples|packs)/[^/]+\.json$''']
 regexes = ['''^(sha256:)?[0-9a-f]{64}$''']
 condition = "AND"
+
+[[allowlists]]
+description = "Argo CD cluster Secret fixtures: base64 of planted FAKE- placeholder values (base64 of FAKE- starts RkFLRS), not secrets"
+paths = ['''^packs/argocd/populators/argocd/clusters(-hostile)?\.json$''']
+regexes = ['''^RkFLRS[A-Za-z0-9+/]*=*$''']
+condition = "AND"
