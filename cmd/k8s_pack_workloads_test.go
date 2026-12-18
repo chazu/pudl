@@ -152,8 +152,9 @@ func TestK8sPackHostileWorkloadsPlantNothing(t *testing.T) {
 
 // fakeKubectl answers the read-only commands the live collectors run from
 // the pack's fixtures: the cluster helper's config view and version, and
-// `get <resource> [-A] -o json`. Every call is logged. K8S_SERVER switches
-// the current context's API server (by default the fixture host's).
+// `get <resource> [-A] -o json`, and `get secrets` from the file
+// ARGOCD_SECRETS names. Every call is logged. K8S_SERVER switches the
+// current context's API server (by default the fixture host's).
 const fakeKubectl = `#!/bin/sh
 echo "$*" >> "$KUBECTL_LOG"
 server=${K8S_SERVER:-https://198.51.100.30}
@@ -172,6 +173,7 @@ case "$1 $2" in
 "get ingresses.networking.k8s.io") cat "$K8S_FIXTURES/ingresses.json" ;;
 "get namespaces") cat "$K8S_FIXTURES/namespaces.json" ;;
 "get nodes") cat "$K8S_FIXTURES/nodes.json" ;;
+"get secrets") cat "$ARGOCD_SECRETS" ;;
 *) echo "unexpected kubectl $*" >&2; exit 1 ;;
 esac
 `

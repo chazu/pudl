@@ -13,8 +13,8 @@ destinations and managed Deployments link to GKE clusters and to
 ```bash
 pudl init
 pudl pack install k8s argocd gcp
-pudl check argocd-fixture-applications argocd-fixture-applicationsets argocd-fixture-repositories   # fixtures; no cluster access
-pudl check argocd-applications argocd-applicationsets argocd-repositories                           # the cluster of kubectl's current context
+pudl check argocd-fixture-applications argocd-fixture-applicationsets argocd-fixture-repositories argocd-fixture-clusters   # fixtures; no cluster access
+pudl check argocd-applications argocd-applicationsets argocd-repositories argocd-clusters                                   # the cluster of kubectl's current context
 ```
 
 Installed files, under `.pudl/`:
@@ -24,10 +24,12 @@ Installed files, under `.pudl/`:
 | `schema/argocd/application.cue` | `argocd.#Application` (draft) |
 | `schema/argocd/applicationset.cue` | `argocd.#ApplicationSet` (draft) |
 | `schema/argocd/repository.cue` | `argocd.#Repository` (draft) |
+| `schema/argocd/cluster.cue` | `argocd.#Cluster` (draft): a cluster Secret's name and server |
 | `schema/argocd/redaction.cue` | The Helm redaction paths and `_argocdImageParameters` |
 | `schema/models/argocd_pack.cue` | The collectors |
 | `schema/models/argocd_shape.cue` | The allow-list transforms |
 | `schema/models/argocd_repository.cue` | The repository URL normalization and the repository records |
+| `schema/models/argocd_clusters.cue` | The cluster Secret collectors and their allow list |
 | `schema/models/argocd_settings.cue` | `_argocdNamespaces` |
 | `schema/pudl/rules/argocd_pack.cue` | Target host, cluster and workload joins, inspector rows |
 | `schema/pudl/rules/argocd_graph.cue` | Edges and edge types |
@@ -47,6 +49,19 @@ collectors declare `complete: false`: a context switch marks nothing gone.
 `argocd.#Repository` record per repository their sources and git
 generators name. A repository record has no `cluster`: one repository is
 one record whatever cluster names it.
+
+`argocd-clusters` reads Argo CD's cluster Secrets, so a destination given
+by name resolves to a cluster. It runs `kubectl get secrets -n <namespace>
+-l argocd.argoproj.io/secret-type=cluster -o go-template=...` for each
+namespace in `_argocdNamespaces` (`-A` when the list is empty), so it needs
+read access to Secrets there. The go-template prints only each Secret's
+namespace, its secret-type label, and the base64 `data.name` and
+`data.server`: the `config` key with the credentials never leaves kubectl.
+The transform decodes the two values, drops any userinfo from the server
+and writes one `argocd.#Cluster` record per cluster Secret, with `cluster`,
+`name`, `server` and `serverHost` (the server's host, absent for the
+in-cluster server). Nothing else of the Secret is stored. The record draws
+no graph node.
 
 ## Settings
 
@@ -155,12 +170,15 @@ the pack's tests find none of them stored.
 | `argocd_appset_source` | One per template source: `index`, `repo_url`, `repo`, `path`, `chart`, `target_revision`, `ref` |
 | `argocd_appset_git_generator`, `argocd_appset_child_git_generator` | `repo_url`, `repo`, `revision`: git generators at the top level and inside a matrix or merge |
 | `argocd_repo` | `url`, `name`, `type`: one per repository record |
+| `argocd_cluster_secret` | `cluster`, `name`, `server`: one per cluster record |
+| `argocd_cluster_secret_host` | `host`: the server's host, unless it is the in-cluster server |
 
 Rules (`pudl query <relation>`):
 
 | Relation | Meaning |
 | --- | --- |
-| `argocd_app_target_host(resource_id, host)` | The host of the cluster an Application deploys to. The in-cluster server is the record's own `cluster`. A destination given by name has none: resolving it needs Argo CD's cluster Secrets |
+| `argocd_app_target_host(resource_id, host)` | The host of the cluster an Application deploys to. The in-cluster server is the record's own `cluster`. A destination given by name is the host `argocd_named_cluster` gives that name; without the cluster records it has none |
+| `argocd_named_cluster(cluster, name, host)` | The host of the cluster a name means to the Argo CD in `cluster`, from its cluster Secrets. A Secret for the in-cluster server means `cluster` itself |
 | `argocd_cluster(resource_id, host)` | A cluster record by host: the Kubernetes pack's cluster record, or a GKE cluster's public or DNS endpoint (`gcp_gke_cluster_endpoint`) |
 | `argocd_workload_app(workload, application)` | A `gcp.#K8sDeployment` that an Application lists among its managed resources (group `apps`, kind, namespace, name), in the cluster the Application deploys to |
 | `argocd_workload_app_confirmed(workload, application, via)` | The join above, confirmed by the workload's instance label or `argocd.argoproj.io/tracking-id` annotation naming the Application |
@@ -177,7 +195,7 @@ annotation names an Application outside Argo CD's own namespace as
 | --- | --- | --- |
 | `in_cluster` | Application, ApplicationSet | The cluster Argo CD runs in |
 | `generated_by` | Application | The ApplicationSet whose UID its owner reference names |
-| `deploys_to` | Application | The cluster its destination names, by server URL or in-cluster |
+| `deploys_to` | Application | The cluster its destination names: by server URL, in-cluster, or by name through the cluster records |
 | `deployed_by` | `gcp.#K8sDeployment` | The Application that manages it |
 | `sourced_from` | Application, ApplicationSet | Each repository its sources name, and for an ApplicationSet its template sources and git generators (also inside a matrix or merge). Properties: `path`, `chart`, `target_revision`, and a git generator's `revision` |
 
@@ -210,4 +228,8 @@ its server URL, as a central Argo CD does. The fixture Applications are:
 The ApplicationSets are `shop` (git directories), `platform` (matrix of
 clusters and list) and `regional` (merge of git files and clusters, with
 its template's repository in the ssh form). The
+cluster Secrets (`clusters.json`) are `prod-private` by its server URL, a
+`local` Secret for the in-cluster server, and one in the `sandbox`
+namespace. With them, `edge-proxy`'s named destination deploys to
+`prod-private`. The
 `*-hostile.json` Lists plant fake secrets. All values are placeholders.
