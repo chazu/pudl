@@ -9,8 +9,8 @@
 //		{kind: "k8s.cluster", key: {host: "privateClusterConfig.privateEndpoint"}},
 //	]
 //
-// Each key value is a field path or {path, trim_prefix?, last_segment?,
-// prepend?}, as in `_pudl.graph` (see graphspec). At most one value of a
+// Each key value is a field path or {path, match?, trim_prefix?,
+// last_segment?, prepend?}, as in `_pudl.graph` (see graphspec). At most one value of a
 // declaration may contain [*]; it yields one key per element. Projection
 // writes one same_resource_key(kind, key, resource_id) fact per key, and the
 // built-in rule same_resource_by_key links resources with equal keys.
@@ -203,6 +203,9 @@ func (s *Spec) Canonical() string {
 		for _, name := range d.KeyNames {
 			v := d.Key[name]
 			fmt.Fprintf(&b, "|%s=%s;%s;%t;%s", name, v.Path.String(), v.TrimPrefix, v.LastSegment, v.Prepend)
+			if v.Match != nil {
+				fmt.Fprintf(&b, ";match=%s", v.Match.String())
+			}
 		}
 		b.WriteString("\n")
 	}
