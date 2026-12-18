@@ -343,6 +343,67 @@ gcp_graph_org_policy_resource: {
 	body: [{rel: "gcp_org_policy", args: {resource_id: "$R", resource: "$T"}}]
 }
 
+// ---- Load balancing chain ----
+// A request follows forwarding rule -> target proxy -> URL map -> backend
+// service -> instance group or NEG (-> Cloud Run service for a serverless
+// NEG). Internal and network load balancers forward straight to a backend
+// service. This is configuration: backend health, capacity and URL map
+// route rules are not evaluated, and path rules' services are not projected.
+gcp_graph_forwarding_rule_target: {
+	head: {rel: "graph_edge", args: {type: "forwards_to", source: "$R", target: "$T", basis: "observed"}}
+	body: [{rel: "gcp_forwarding_rule_target", args: {resource_id: "$R", target: "$T"}}]
+}
+gcp_graph_forwarding_rule_backend: {
+	head: {rel: "graph_edge", args: {type: "forwards_to", source: "$R", target: "$T", basis: "observed"}}
+	body: [{rel: "gcp_forwarding_rule_backend", args: {resource_id: "$R", backend: "$T"}}]
+}
+gcp_graph_forwarding_rule_network: {
+	head: {rel: "graph_edge", args: {type: "in_network", source: "$R", target: "$N", basis: "observed"}}
+	body: [{rel: "gcp_forwarding_rule_network", args: {resource_id: "$R", network: "$N"}}]
+}
+gcp_graph_target_proxy_url_map: {
+	head: {rel: "graph_edge", args: {type: "uses_url_map", source: "$R", target: "$M", basis: "observed"}}
+	body: [{rel: "gcp_target_proxy_url_map", args: {resource_id: "$R", url_map: "$M"}}]
+}
+gcp_graph_target_proxy_certificate: {
+	head: {rel: "graph_edge", args: {type: "presents_certificate", source: "$R", target: "$C", basis: "observed"}}
+	body: [{rel: "gcp_target_proxy_certificate", args: {resource_id: "$R", certificate: "$C"}}]
+}
+gcp_graph_target_proxy_ssl_policy: {
+	head: {rel: "graph_edge", args: {type: "uses_ssl_policy", source: "$R", target: "$P", basis: "observed"}}
+	body: [{rel: "gcp_target_proxy_ssl_policy", args: {resource_id: "$R", ssl_policy: "$P"}}]
+}
+// The URL map's default service, and each path matcher's default service.
+gcp_graph_url_map_default_service: {
+	head: {rel: "graph_edge", args: {type: "maps_to", source: "$R", target: "$S", basis: "observed"}}
+	body: [{rel: "gcp_url_map_default_service", args: {resource_id: "$R", service: "$S"}}]
+}
+gcp_graph_url_map_service: {
+	head: {rel: "graph_edge", args: {type: "maps_to", source: "$R", target: "$S", basis: "observed"}}
+	body: [{rel: "gcp_url_map_service", args: {resource_id: "$R", service: "$S"}}]
+}
+gcp_graph_backend_service_backend: {
+	head: {rel: "graph_edge", args: {type: "routes_to", source: "$R", target: "$G", basis: "observed"}}
+	body: [{rel: "gcp_backend_service_backend", args: {resource_id: "$R", group: "$G"}}]
+}
+gcp_graph_backend_service_health_check: {
+	head: {rel: "graph_edge", args: {type: "uses_health_check", source: "$R", target: "$H", basis: "observed"}}
+	body: [{rel: "gcp_backend_service_health_check", args: {resource_id: "$R", health_check: "$H"}}]
+}
+gcp_graph_backend_service_security_policy: {
+	head: {rel: "graph_edge", args: {type: "filtered_by", source: "$R", target: "$P", basis: "observed"}}
+	body: [{rel: "gcp_backend_service_security_policy", args: {resource_id: "$R", policy: "$P"}}]
+}
+// A serverless NEG names its Cloud Run service by name; the service is
+// matched in the NEG's project and region.
+gcp_graph_neg_run_service: {
+	head: {rel: "graph_edge", args: {type: "routes_to", source: "$R", target: "$S", basis: "observed"}}
+	body: [
+		{rel: "gcp_neg_run_service", args: {resource_id: "$R", project: "$P", region: "$L", service: "$N"}},
+		{rel: "gcp_run_service", args: {resource_id: "$S", project: "$P", region: "$L", name: "$N"}},
+	]
+}
+
 // Graph vocabulary for this pack (facts: rules with no body). Every edge
 // type above is a pudl built-in (pudl/rules/graph_vocabulary.cue). A
 // record's project names a gcp.project, which the pack does not collect, so
@@ -364,3 +425,17 @@ graph_edge_type_enforced_on: {head: {rel: "graph_edge_type", args: {type: "enfor
 	label: "enforced on", meaning: "Hierarchical firewall policy is associated with this organization or folder; its rules apply to the VPC networks below it. Rule priorities are not evaluated."}}}
 graph_edge_type_set_on: {head: {rel: "graph_edge_type", args: {type: "set_on", category: "security",
 	label: "set on", meaning: "Organization policy is set on this resource. Inheritance and the effective policy are not evaluated."}}}
+graph_edge_type_forwards_to: {head: {rel: "graph_edge_type", args: {type: "forwards_to", category: "dependency",
+	label: "forwards to", meaning: "Forwarding rule sends traffic for its address, protocol and ports to this target proxy or backend service."}}}
+graph_edge_type_uses_url_map: {head: {rel: "graph_edge_type", args: {type: "uses_url_map", category: "dependency",
+	label: "URL map", meaning: "Target proxy routes requests by this URL map."}}}
+graph_edge_type_maps_to: {head: {rel: "graph_edge_type", args: {type: "maps_to", category: "dependency",
+	label: "maps to", meaning: "URL map sends requests to this backend service by default or for a path matcher. Route and path rules are not evaluated."}}}
+graph_edge_type_uses_health_check: {head: {rel: "graph_edge_type", args: {type: "uses_health_check", category: "dependency",
+	label: "health check", meaning: "Backend service probes its backends with this health check. Probe results are not observed."}}}
+graph_edge_type_filtered_by: {head: {rel: "graph_edge_type", args: {type: "filtered_by", category: "security",
+	label: "filtered by", meaning: "Cloud Armor policy filters requests to this backend service. Rule order and preview mode are not evaluated."}}}
+graph_edge_type_presents_certificate: {head: {rel: "graph_edge_type", args: {type: "presents_certificate", category: "security",
+	label: "certificate", meaning: "Target proxy presents this certificate to TLS clients. Validity is not checked."}}}
+graph_edge_type_uses_ssl_policy: {head: {rel: "graph_edge_type", args: {type: "uses_ssl_policy", category: "security",
+	label: "SSL policy", meaning: "Target proxy negotiates TLS under this SSL policy (minimum version and ciphers)."}}}

@@ -229,6 +229,13 @@ _gcpLBGraph: _gcpComputeGraph & {region: {path: "region", last_segment: true}}
 			run_service: {path: "cloudRun.service", default: ""}
 		}
 		facts: gcp_neg_network: args: network: (_gcpPath & {_p: "network"}).out
+		// A serverless NEG's Cloud Run service, in the NEG's project and
+		// region. Other NEGs (no cloudRun, or zonal) yield no fact.
+		facts: gcp_neg_run_service: args: {
+			project: "project"
+			region: {path: "region", rewrite: [{match: "^.*/regions/([^/]+)$", replace: "$1"}]}
+			service: {path: "cloudRun.service", rewrite: [{match: "^(.+)$", replace: "$1"}]}
+		}
 	}
 	kind:     "compute#networkEndpointGroup" @pudl(match)
 	project:  _gcpProjectID

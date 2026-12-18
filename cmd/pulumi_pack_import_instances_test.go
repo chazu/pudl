@@ -116,10 +116,11 @@ func TestPulumiImportNewComponentsOverFixtures(t *testing.T) {
 	components, parents, resources := newComponentEntries(t, doc)
 	assert.Equal(t, map[string]string{"north": pulumiSiteType}, components)
 	assert.Equal(t, map[string]string{"north-subnet": "north", "north-router": "north"}, parents)
-	// Three fixture subnets and the four records above.
-	assert.Equal(t, 7, resources)
+	// Three fixture subnets, the fixture forwarding rule in prod-vpc and the
+	// four records above.
+	assert.Equal(t, 8, resources)
 
-	assert.Contains(t, r.Stdout, "7 resource(s) in the file, and 1 new component instance(s) that hold 2 of them.")
+	assert.Contains(t, r.Stdout, "8 resource(s) in the file, and 1 new component instance(s) that hold 2 of them.")
 	assert.Contains(t, r.Stdout, "New component instances (component type, then the children):\n"+
 		"  north: "+pulumiSiteType+" (stack "+prod+", shape seen in 2 instances)\n"+
 		"    north-router ("+pulumiRouterType+")\n    north-subnet ("+pulumiSubnetType+")\n")
@@ -140,7 +141,7 @@ func TestPulumiImportNewComponentsOverFixtures(t *testing.T) {
 	require.NoError(t, r.Err, r.Stderr)
 	doc, err = os.ReadFile(out)
 	require.NoError(t, err)
-	assert.Len(t, requirePulumiImportFile(t, doc), 13)
+	assert.Len(t, requirePulumiImportFile(t, doc), 12)
 }
 
 // TestPulumiImportNewComponentsNeverGuesses renders hand-made rows: a full
